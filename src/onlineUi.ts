@@ -25,7 +25,7 @@ export interface OnlineDeps {
   fitStand(box: HTMLElement): void;
   /** je náhled v aktuální verzi pohledu? jinak ho jde přefotit ze záznamu stromu */
   thumbCurrent(url: string | null): boolean;
-  renderThumb(rec: { seed: number; actions: Action[]; day: number; rules: number; species: string }): string;
+  renderThumb(rec: { seed: number; actions: Action[]; day: number; rules: number; species: string }): Promise<string>;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -268,9 +268,9 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
         const d = await backend!.treeData(x.id);
         thumbs.set(x.id, d?.thumb ?? null);
         // starší náhled (jiný pohled než stojan): přefotí se ze záznamu stromu, jen pro zobrazení
-        if (d && !deps.thumbCurrent(d.thumb)) setTimeout(() => {
+        if (d && !deps.thumbCurrent(d.thumb)) setTimeout(async () => {
           try {
-            const url = deps.renderThumb(d);
+            const url = await deps.renderThumb(d);
             thumbs.set(x.id, url);
             if (curId === x.id && !$('expo').hidden) { img.src = url; deps.fitStand(img.parentElement!); }
           } catch { /* zůstane starý náhled */ }
