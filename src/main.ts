@@ -449,7 +449,7 @@ function refresh() {
   $('hint').textContent = fut ? _tf("Jste v minulosti: nový zásah přepíše {0} pozdějších zásahů v deníku.", fut) : hint;
   const sr = $('sRoots');
   const wPct = s.pot === 'ground' ? 0 : Math.round((weedLoad(s) / Math.max(1, s.potCap)) * 100);
-  sr.textContent = s.pot === 'ground' ? _t("volná půda") : `${String(potById(s.potId).liters).replace('.', DEC)} l · ${Math.round(fill * 100)} %${wPct ? ` (plevel ${wPct} %)` : ''}`;
+  sr.textContent = s.pot === 'ground' ? _t("volná půda") : `${String(potById(s.potId).liters).replace('.', DEC)} l · ${Math.round(fill * 100)} %${wPct ? _tf(" (plevel {0} %)", wPct) : ''}`;
   sr.title = potById(s.potId).name + (wPct ? _tf(" – z toho {0} % zabírá plevel", wPct) : '');
   sr.className = s.rules >= 9 ? (pst >= 2 ? 'bad' : pst === 1 ? 'warn' : '') : fill > 1.2 ? 'bad' : '';
   {
@@ -478,7 +478,7 @@ function refresh() {
   $('sNeedlesLabel').textContent = speciesOf(s).foliageWord[0];
   $('spName').textContent = speciesOf(s).name;
   $('spLatin').textContent = _tf("{0} · ze semínka", speciesOf(s).latin);
-  $('sGdd').textContent = `${Math.round(s.gdd)} d.d.`;
+  $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
   slider.value = String(s.day);
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
   if (repotOpen) updateRepot();
@@ -489,7 +489,7 @@ function refresh() {
     $('budOpts').hidden = tool !== 'bud' || s.rules < 12;
     const wb = $<HTMLButtonElement>('weedAll');
     wb.disabled = !nW;
-    wb.textContent = nW ? `Odplevelit (${nW} ${nW === 1 ? 'rostlina' : nW < 5 ? 'rostliny' : 'rostlin'})` : _t("Odplevelit");
+    wb.textContent = nW ? _tf("Odplevelit ({0} {1})", nW, nW === 1 ? _t("rostlina") : nW < 5 ? _t("rostliny") : _t("rostlin")) : _t("Odplevelit");
   }
   {
     // nástroj Listy je jen pro olistěné druhy a pravidla v10; u borovice je na jeho místě nástroj Svíčky
@@ -1035,7 +1035,7 @@ $('weedAll').onclick = () => {
   const n = (tl.state.weeds ?? []).length;
   if (!n) return;
   const before = Math.round(rootFill(tl.state) * 100);
-  tl.act({ type: 'weed', label: _tf("Odplevelení ({0} {1})", n, n === 1 ? 'rostlina' : n < 5 ? 'rostliny' : 'rostlin') });
+  tl.act({ type: 'weed', label: _tf("Odplevelení ({0} {1})", n, n === 1 ? _t("rostlina") : n < 5 ? _t("rostliny") : _t("rostlin")) });
   flash(_tf("Odplevelení: kořeny teď zabírají {0} % nádoby místo {1} %.", Math.round(rootFill(tl.state) * 100), before));
   lastLogKey = ''; persist(); refresh();
 };
