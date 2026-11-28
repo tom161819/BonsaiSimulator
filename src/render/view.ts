@@ -467,6 +467,36 @@ export class TreeView {
   private mossField: Float32Array | null = null; // šum, podle kterého mech postupně zarůstá (stejný pro masku i výběr myší)
   private mossThr = 0;
   private static MOSS_N = 256;
+  private heightCache = new WeakMap<THREE.Texture, { w: number; h: number; d: Float32Array } | null>();
+  /** Výšková mapa (textura) čtená v JavaScriptu: vrací výšku 0..1 v bodě (u, v) jako na grafické kartě
+   *  (opakování dlaždice, lineární filtr, obrázek otočený jako u textury s flipY). */
+  private heightSampler(tex: THREE.Texture): ((u: number, v: number) => number) | null {
+    let c = this.heightCache.get(tex);
+    if (c === undefined) {
+      c = null;
+      try {
+        const img = tex.image as HTMLImageElement;
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(img, 0, 0);
+        const px = ctx.getImageData(0, 0, w, h).data, d = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) d[i] = px[i * 4] / 255;
+        c = { w, h, d };
+      } catch { c = null; }
+      this.heightCache.set(tex, c);
+    }
+    if (!c) return null;
+    const { w, h, d } = c, flip = tex.flipY;
+    return (u: number, v: number) => {
+      const fu = u - Math.floor(u), fv = v - Math.floor(v);
+      const x = fu * w - 0.5, y = (flip ? 1 - fv : fv) * h - 0.5;
+      const x0 = Math.floor(x), y0 = Math.floor(y), ax = x - x0, ay = y - y0;
+      const at = (i: number, j: number) => d[(((j % h) + h) % h) * w + (((i % w) + w) % w)];
+      return (at(x0, y0) * (1 - ax) + at(x0 + 1, y0) * ax) * (1 - ay) + (at(x0, y0 + 1) * (1 - ax) + at(x0 + 1, y0 + 1) * ax) * ay;
+    };
+  }
   private soilFn: (x: number, z: number) => number = () => 0; // výška substrátu vůči patě kmene (v souřadnicích stromu)
   private soilHill: (x: number, z: number) => number = () => 0; // výška substrátu v souřadnicích nádoby
   // ---- plevel (modely Poly Haven, CC0): geometrie se načte až při prvním plevelu v nádobě
@@ -1276,10 +1306,31 @@ export class TreeView {
       const mask = new THREE.CanvasTexture(cv);
       mask.channel = 1; mask.flipY = false;
       const mm = this.mossPhoto
-        ? new THREE.MeshStandardMaterial({ color: 0xb4bf98, map: this.mossPhoto.d, normalMap: this.mossPhoto.n, normalScale: new THREE.Vector2(1.4, 1.4), displacementMap: this.mossPhoto.h, displacementScale: 0.55, displacementBias: 0, alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.2 })
+        ? new THREE.MeshStandardMaterial({ color: 0xb4bf98, map: this.mossPhoto.d, normalMap: this.mossPhoto.n, normalScale: new THREE.Vector2(1.4, 1.4), alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.2 })
         : new THREE.MeshStandardMaterial({ color: 0x4a6628, alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.15 });
-      yOff = 0.12; tileCm = 9;
+      tileCm = 9;
       const g = discGeo(ha + body(1) - t * 0.95, hb + body(1) - t * 0.95);
+      // Polštářky mechu rostou ze substrátu: spodek kopíruje zrnitý povrch (stejná výšková mapa jako substrát),
+      // tloušťka roste od nuly na okraji ostrůvku k vrcholu uprostřed; s pokryvností se ostrůvky zvětšují i zvyšují.
+      {
+        const pos = g.getAttribute('position') as THREE.BufferAttribute, u1 = g.getAttribute('uv1') as THREE.BufferAttribute;
+        const soilH = this.soilPhoto ? this.heightSampler(this.soilPhoto.h) : null, mossH = this.mossPhoto ? this.heightSampler(this.mossPhoto.h) : null;
+        const field = (u: number, v: number) => {
+          const fx = clamp(u * N - 0.5, 0, N - 1.001), fy = clamp(v * N - 0.5, 0, N - 1.001), ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
+          return (f[iy * N + ix] * (1 - ax) + f[iy * N + ix + 1] * ax) * (1 - ay) + (f[(iy + 1) * N + ix] * (1 - ax) + f[(iy + 1) * N + ix + 1] * ax) * ay;
+        };
+        const tall = 0.14 + 0.42 * Math.min(1, 0.2 + moss * 1.1); // mladý mech je nízký, starý koberec až ~5 mm
+        for (let q = 0; q < pos.count; q++) {
+          const x = pos.getX(q), z = pos.getZ(q);
+          const inside = thr >= 2 ? 1 : thr - field(u1.getX(q), u1.getY(q));
+          const k = smooth(clamp(inside / 0.08, 0, 1)); // 0 na okraji ostrůvku, 1 uvnitř
+          const ground = hill(x, z) + (soilH ? soilH(x / TILE, z / TILE) * 0.5 - 0.25 : 0);
+          const lump = mossH ? (mossH(x / 9, z / 9) - 0.45) * 0.3 * k : 0;
+          pos.setY(q, ground + k * tall + lump + (inside <= 0 ? -0.12 : 0.015));
+        }
+        pos.needsUpdate = true;
+        g.computeVertexNormals();
+      }
       this.mossMesh = add(g, mm);
       this.mossMesh.castShadow = false;
       yOff = 0; tileCm = TILE;
