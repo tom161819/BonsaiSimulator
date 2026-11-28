@@ -1132,12 +1132,12 @@ function layoutBench(items = benchItems, force = true) {
 
 /** Náhled stromu: kde je spodek misky a jak je miska široká (v pixelech obrázku). Náhledy mají průhledné pozadí,
  *  takže stačí najít nejnižší neprůhledný řádek a šířku neprůhledných pixelů těsně nad ním. */
-const thumbCache = new Map<string, { w: number; h: number; x0: number; x1: number; yb: number } | null>();
+const thumbCache = new Map<string, { w: number; h: number; x0: number; x1: number; yb: number; hh: number } | null>();
 function analyseThumb(img: HTMLImageElement) {
   const key = `${img.src.length}:${img.src.slice(-96)}`;
   if (thumbCache.has(key)) return thumbCache.get(key)!;
   const w = img.naturalWidth, h = img.naturalHeight;
-  let out: { w: number; h: number; x0: number; x1: number; yb: number } | null = null;
+  let out: { w: number; h: number; x0: number; x1: number; yb: number; hh: number } | null = null;
   try {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -1151,7 +1151,13 @@ function analyseThumb(img: HTMLImageElement) {
       const band = Math.max(3, Math.round(h * 0.035));
       let x0 = w, x1 = -1;
       for (let y = Math.max(0, yb - band); y <= yb; y++) for (let x = 0; x < w; x++) if (opaque(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
-      out = { w, h, x0, x1, yb };
+      // spodní obrys misky je v perspektivě elipsa: kousek od kraje leží její spodek výš než uprostřed vpředu;
+      // z rozdílu se odhadne její poloviční výška hh (na 8 % šířky od kraje je spodek elipsy v 54 % hh)
+      const lowest = (x: number) => { for (let y = h - 1; y >= 0; y--) if (opaque(x, y)) return y; return yb; };
+      const inset = Math.round((x1 - x0) * 0.08);
+      const ys = (lowest(x0 + inset) + lowest(x1 - inset)) / 2;
+      const hh = Math.max(0, Math.min((x1 - x0) * 0.35, (yb - ys) / 0.457));
+      out = { w, h, x0, x1, yb, hh };
     }
   } catch { /* náhled nejde přečíst – stojan zůstane výchozí */ }
   thumbCache.set(key, out);
@@ -1174,7 +1180,6 @@ function fitStand(kept: HTMLElement) {
     stand.append(top, front, feet);
     img.after(stand);
   }
-  const st = stand;
   const apply = () => {
     const a = analyseThumb(img), bw = img.clientWidth, bh = img.clientHeight;
     if (!a || !bw || !bh) return;
@@ -1182,11 +1187,15 @@ function fitStand(kept: HTMLElement) {
     const potW = (a.x1 - a.x0 + 1) * sc, potC = offX + ((a.x0 + a.x1 + 1) / 2) * sc;
     const sw = Math.min(bw * 0.96, Math.max(bw * 0.3, potW * 1.22 + 14));
     const dx = Math.max(-(bw - sw) / 2, Math.min((bw - sw) / 2, potC - bw / 2));
-    const topH = (st.querySelector('.sTop') as HTMLElement).offsetHeight;
+    // horní deska stojanu je o čtvrtinu hlubší než spodek misky (v perspektivě náhledu), střed spodku misky sedí
+    // doprostřed desky – miska stojí na desce, nenoří se do ní ani nepřečnívá dopředu
+    const hh = a.hh * sc, base = kept.closest('.expoTree') ? 15 : kept.closest('#bench.narrow') ? 7 : 10; // výchozí výška desky podle místa
+    const topH = Math.max(base * 0.6, Math.min(base * 3, hh * 2.5));
     kept.style.setProperty('--sw', `${Math.round(sw)}px`);
     kept.style.setProperty('--sx', `${Math.round(dx)}px`);
-    // průhledný okraj pod miskou se schová a spodek misky dosedne doprostřed horní desky
-    kept.style.setProperty('--sink', `${-Math.round((a.h - 1 - a.yb) * sc + topH * 0.55)}px`);
+    kept.style.setProperty('--topH', `${Math.round(topH)}px`);
+    // průhledný okraj pod miskou se schová; nejnižší bod misky (přední okraj spodku) leží hh pod středem desky
+    kept.style.setProperty('--sink', `${-Math.round((a.h - 1 - a.yb) * sc + topH / 2 + hh)}px`);
   };
   if (img.complete && img.naturalWidth) apply(); else img.addEventListener('load', apply, { once: true });
 }
