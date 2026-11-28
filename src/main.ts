@@ -119,15 +119,15 @@ function phase(s: State): { name: string; hint: string; season: string } {
 
 /** Sloupec období: v prvním roce vývoj semenáčku, pak roční cyklus stromu. Názvy odpovídají phase(). */
 const PHASES_SEEDLING: [string, string, string][] = [
-  [_t("Semínko v zemi"), 'duben', _t("Pusťte čas. Semínko vyklíčí, až se půda prohřeje.")],
+  [_t("Semínko v zemi"), _t("duben"), _t("Pusťte čas. Semínko vyklíčí, až se půda prohřeje.")],
   [_t("Klíčení"), _t("duben–květen"), _t("Žádné zásahy. Semenáček žije ze zásob a z děloh.")],
   [_t("Růst epikotylu"), _t("červen–srpen"), _t("Nechte růst. První rok se nestříhá ani nedrátuje.")],
   [_t("Zakládání pupenů"), _t("srpen–září"), _t("Zakládá se první terminální pupen. Žádné zásahy.")],
   [_t("Opad starých jehlic"), _t("září–říjen"), _t("První rok ještě nic neopadává. Bez zásahů.")],
-  [_t("Vegetační klid"), 'listopad–duben', _t("Na jaře, až začnou nalévat pupeny, lze semenáček přesadit do většího květináče.")],
+  [_t("Vegetační klid"), _t("listopad–duben"), _t("Na jaře, až začnou nalévat pupeny, lze semenáček přesadit do většího květináče.")],
 ];
 const PHASES_TREE: [string, string, string][] = [
-  [_t("Vegetační klid"), 'listopad–duben',
+  [_t("Vegetační klid"), _t("listopad–duben"),
     _t("Hrubý řez a odstranění celých větví. Drátování – kůra teď drží na dřevě nejlépe. Výběr pupenů: u silných vrcholů nechte dva. Koncem období, když pupeny nalévají, je nejlepší čas na přesazení.")],
   [_t("Prodlužování svíček"), _t("duben–červen"),
     _t("Zaštipování svíček: silné zkraťte o třetinu až polovinu, slabé nechte být. Nedrátujte a nepřesazujte – kůra se snadno odlupuje a strom je nejzranitelnější.")],
@@ -139,7 +139,7 @@ const PHASES_TREE: [string, string, string][] = [
     _t("Výběr pupenů – vylomte přebytečné. Začíná vhodná doba na drátování. Sundejte dráty, u kterých tvar už drží.")],
 ];
 const PHASES_LEAFY: [string, string, string][] = [
-  [_t("Vegetační klid"), 'listopad–duben', _t("Bez listí je vidět celá stavba: hrubý řez, výběr větví a drátování. Koncem období, když pupeny nalévají, je čas na přesazení.")],
+  [_t("Vegetační klid"), _t("listopad–duben"), _t("Bez listí je vidět celá stavba: hrubý řez, výběr větví a drátování. Koncem období, když pupeny nalévají, je čas na přesazení.")],
   [_t("Rašení a růst výhonů"), _t("duben–červen"), _t("Zaštipování nových výhonů na 1–3 listy. Po zaštípnutí většina druhů vyraší podruhé – tak vzniká jemné větvení. Nedrátovat, kůra se snadno odlupuje.")],
   [_t("Vyzrávání letorostů"), _t("červen–červenec"), _t("Zkracování vyzrálých výhonů. Kontrolujte dráty – listnáče tloustnou rychle a tenká kůra se snadno poznamená.")],
   [_t("Zakládání pupenů"), _t("červenec–září"), _t("Nechte strom nabrat sílu. Řez teď už nový růst nevyvolá, jen pupeny na příští rok.")],
@@ -281,7 +281,7 @@ function describeLeaf(p: Pick): Described | null {
   }
   if (!n) return null;
   const again = leafReflush(s) ? _t(" Za pár týdnů vyraší z úžlabních pupenů znovu – menší listy a jemnější větvení.") : _t(" Letos už znovu nevyraší, nové listy přijdou až na jaře.");
-  const word = n === 1 ? 'list' : n < 5 ? 'listy' : _t("listů");
+  const word = n === 1 ? _t("list") : n < 5 ? _t("listy") : _t("listů");
   return {
     title: ctrlHeld ? _t("Odstranit listy z celé větve") : _t("Odstranit listy z výhonu"), own: !ctrlHeld,
     detail: _tf("{0} {1}{2}. Světlo se dostane hlouběji do koruny.{3}", n, word, ctrlHeld ? _tf(" na {0} výhonech", ids.length) : '', again),
@@ -435,7 +435,9 @@ function refresh() {
   let hint = ph.hint;
   if (s.stage === 'growing') {
     if (s.stress > 0.45) hint = _t("Strom se vzpamatovává z přesazení – letos poroste slabě. Nestříhejte a nepřesazujte.");
-    else if (s.rules >= 9 && pst === 3) hint = _tf("Strom chřadne: už {0} {1} strádá v přerostlé nádobě a odumírají mu větve. Substrát je vyčerpaný – přesaďte ho a zkraťte kořeny, jinak uhyne.", Math.floor(s.bound ?? 0), Math.floor(s.bound ?? 0) < 5 ? 'roky' : 'let');
+    else if (s.rules >= 9 && pst === 3) hint = Math.floor(s.bound ?? 0) < 5
+      ? _tf("Strom chřadne: už {0} roky strádá v přerostlé nádobě a odumírají mu větve. Substrát je vyčerpaný – přesaďte ho a zkraťte kořeny, jinak uhyne.", Math.floor(s.bound ?? 0))
+      : _tf("Strom chřadne: už {0} let strádá v přerostlé nádobě a odumírají mu větve. Substrát je vyčerpaný – přesaďte ho a zkraťte kořeny, jinak uhyne.", Math.floor(s.bound ?? 0));
     else if (s.rules >= 9 && pst === 2) hint = _t("Kořeny přerostly nádobu a strom skoro neroste ani netloustne. Je nutné ho přesadit a zkrátit kořeny, nebo dát do větší nádoby. Po několika letech začne chřadnout.");
     else if (s.rules < 9 && fill > 1.2) hint = _t("Kořeny přerostly nádobu: voda neprotéká, strom slábne a bez přesazení se zakrácením kořenů bude chřadnout.");
     else if (biting) hint = _tf("Drát na {0} {1} zarůstá do kůry. Sundejte ho nástrojem Drát.", biting, biting === 1 ? _t("větvi") : _t("větvích"));
@@ -1260,7 +1262,7 @@ async function renderShelf() {
   $('shelfEmpty').hidden = entries.length > 0;
   $('shelfEmpty').textContent = user ? _t("Ve vašem účtu zatím nejsou žádné stromy. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.") : _t("Sbírka je zatím prázdná. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.");
   const n = entries.length;
-  $('shelfCount').textContent = n ? `${n} ${n === 1 ? 'strom' : n < 5 ? 'stromy' : _t("stromů")}${user ? _t(" v účtu") : _t(" v prohlížeči")}` : '';
+  $('shelfCount').textContent = n ? `${n} ${n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů")}${user ? _t(" v účtu") : _t(" v prohlížeči")}` : '';
   const items: BenchItem[] = [];
   for (const k of entries) {
     const el = document.createElement('div');
@@ -1517,7 +1519,7 @@ async function openTransfer(mode: 'export' | 'import') {
     area.value = _t("Připravuji…");
     const { code, n } = await encodeShelf();
     area.value = code;
-    $('xferText').textContent = _tf("Kód obsahuje {0} {1} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.", n, n === 1 ? 'strom' : n < 5 ? 'stromy' : _t("stromů"));
+    $('xferText').textContent = _tf("Kód obsahuje {0} {1} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.", n, n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů"));
     area.focus(); area.select();
   } else {
     $('xferTitle').textContent = _t("Importovat sbírku do účtu");
@@ -1554,9 +1556,9 @@ $('xferImport').onclick = async () => {
       await online.saveTree({ ...t, thumb });
       known.add(key(t)); done++;
     }
-    const nT = (k: number) => `${k} ${k === 1 ? 'strom' : k >= 2 && k <= 4 ? 'stromy' : _t("stromů")}`;
+    const nT = (k: number) => `${k} ${k === 1 ? _t("strom") : k >= 2 && k <= 4 ? _t("stromy") : _t("stromů")}`;
     msg.textContent = done
-      ? _tf("Hotovo: do účtu {0} {1}{2}.", done === 1 ? _t("uložen") : done <= 4 ? _t("uloženy") : _t("uloženo"), nT(done), skipped ? _tf(" ({0} už v účtu {1})", nT(skipped), skipped === 1 ? 'byl' : skipped <= 4 ? 'byly' : 'bylo') : '')
+      ? _tf("Hotovo: do účtu {0} {1}{2}.", done === 1 ? _t("uložen") : done <= 4 ? _t("uloženy") : _t("uloženo"), nT(done), skipped ? (skipped === 1 ? _tf(" ({0} už v účtu byl)", nT(skipped)) : skipped <= 4 ? _tf(" ({0} už v účtu byly)", nT(skipped)) : _tf(" ({0} už v účtu bylo)", nT(skipped))) : '')
       : _tf("Nic nového – {0}.", skipped === 1 ? _t("tento strom už v účtu je") : skipped === 2 ? _t("oba stromy už v účtu jsou") : skipped <= 4 ? _tf("všechny {0} už v účtu jsou", nT(skipped)) : _tf("všech {0} už v účtu je", nT(skipped)));
     onlineUi.refreshStats();
     if (!$('shelf').hidden && $('shelfTitle').textContent === _t("Moje sbírka")) renderShelf();
@@ -1671,7 +1673,7 @@ const fmtNum = (x: number) => String(Math.round(x * 10) / 10).replace('.', DEC);
 const fmtL = (l: number) => `${fmtNum(l)} l`;
 const potDims = (p: PotSpec) => (p.shape === 'round' ? `⌀ ${fmtNum(p.a)} × ${fmtNum(p.h)} cm` : `${fmtNum(p.a)} × ${fmtNum(p.b)} × ${fmtNum(p.h)} cm`);
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
-const nShapes = (n: number) => `${n} ${n === 1 ? 'tvar' : n < 5 ? 'tvary' : _t("tvarů")}`;
+const nShapes = (n: number) => `${n} ${n === 1 ? _t("tvar") : n < 5 ? _t("tvary") : _t("tvarů")}`;
 /** Misky v nabídce s daným objemem (a zvolená starší miska, pokud do mřížky objemů nepatří). */
 function shapesAt(L: number): PotSpec[] {
   const cur = potById(rPot);
@@ -1733,17 +1735,17 @@ function updateRepot() {
   $('rDims').textContent = spec.type === 'bonsai' ? potDims(spec) : '';
   $('rPruneV').textContent = `${Math.round(v.prune * 100)} %`;
   $('rYawV').textContent = `${v.yaw}°`;
-  $('rSideV').textContent = v.side ? `${Math.abs(v.side)}° ${v.side < 0 ? 'vlevo' : 'vpravo'}` : '0°';
+  $('rSideV').textContent = v.side ? `${Math.abs(v.side)}° ${v.side < 0 ? _t("vlevo") : _t("vpravo")}` : '0°';
   $('rSpreadV').textContent = `${Math.round(v.spread * 100)} %`;
-  $('rFwdV').textContent = v.fwd ? `${Math.abs(v.fwd)}° ${v.fwd < 0 ? 'dozadu' : _t("dopředu")}` : '0°';
+  $('rFwdV').textContent = v.fwd ? `${Math.abs(v.fwd)}° ${v.fwd < 0 ? _t("dozadu") : _t("dopředu")}` : '0°';
   view.previewRotation(v.yaw, v.fwd, -v.side);
   view.previewRoots(v.spread, [v.offX, v.offZ]);
   view.previewSoil({ mound: spec.type === 'ground' ? 0 : v.mound, glaze: v.glaze, moss: spec.type === 'ground' || v.moss === 'none' ? 0 : v.moss === 'full' ? 1 : mossCover(s) });
   $('rMoundV').textContent = v.mound ? `${Math.round(v.mound * 100)} %` : _t("rovný");
   rIn('rMound').disabled = spec.type === 'ground';
   const offTxt = (x: number, neg: string, pos: string) => (x ? `${Math.round(Math.abs(x) * 100)} % ${x < 0 ? neg : pos}` : _t("střed"));
-  $('rOffXV').textContent = offTxt(v.offX, 'vlevo', 'vpravo');
-  $('rOffZV').textContent = offTxt(v.offZ, 'dozadu', _t("dopředu"));
+  $('rOffXV').textContent = offTxt(v.offX, _t("vlevo"), _t("vpravo"));
+  $('rOffZV').textContent = offTxt(v.offZ, _t("dozadu"), _t("dopředu"));
   const info = $('rInfo');
   info.innerHTML = '';
   const line = (t: string, bad = false) => { const e = document.createElement(bad ? 'b' : 'span'); e.textContent = t + ' '; if (bad) e.className = 'bad'; info.appendChild(e); };

@@ -99,10 +99,10 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
       c.appendChild(grid);
       const nLocal = deps.localCount();
       if (nLocal) {
-        const up = el('button', 'ucUpload', _tf("Nahrát {0} {1} z prohlížeče do účtu", nLocal, nLocal === 1 ? 'strom' : nLocal < 5 ? 'stromy' : _t("stromů")));
+        const up = el('button', 'ucUpload', _tf("Nahrát {0} {1} z prohlížeče do účtu", nLocal, nLocal === 1 ? _t("strom") : nLocal < 5 ? _t("stromy") : _t("stromů")));
         up.onclick = async () => {
           up.disabled = true; up.textContent = _t("Nahrávám…");
-          try { const n = await deps.uploadLocal(); deps.flash(_tf("Do účtu nahráno {0} {1}. V prohlížeči zůstávají i nadále.", n, n === 1 ? 'strom' : n < 5 ? 'stromy' : _t("stromů"))); refreshStats(); deps.userChanged(u); }
+          try { const n = await deps.uploadLocal(); deps.flash(_tf("Do účtu nahráno {0} {1}. V prohlížeči zůstávají i nadále.", n, n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů"))); refreshStats(); deps.userChanged(u); }
           catch (e) { deps.flash(_tf("Nahrání se nepovedlo: {0}", czError(e))); up.disabled = false; }
         };
         c.appendChild(up);
@@ -218,7 +218,7 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
       $('expoEmpty').textContent = _tf("Výstavu se nepodařilo načíst: {0}", czError(e));
       return;
     }
-    $('expoCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'strom' : list.length < 5 ? 'stromy' : _t("stromů")}` : '';
+    $('expoCount').textContent = list.length ? `${list.length} ${list.length === 1 ? _t("strom") : list.length < 5 ? _t("stromy") : _t("stromů")}` : '';
     const at = focusId ? list.findIndex((x) => x.id === focusId) : -1;
     idx = at >= 0 ? at : Math.min(idx, Math.max(0, list.length - 1));
     show();
@@ -237,7 +237,7 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
     if (!tu.length) ou.appendChild(el('li', 'empty', _t("Zatím nikdo nezískal hvězdičku.")));
     for (const u of tu) {
       const li = el('li'), row = el('div', 'boardRow');
-      row.append(el('span', 'bName', u.username), el('span', 'bWho', `${u.exhibited} ${u.exhibited === 1 ? 'strom' : u.exhibited >= 2 && u.exhibited <= 4 ? 'stromy' : _t("stromů")} · Ø ${fmt(u.avg, 1)}`), el('span', 'bScore', `${u.stars} ${STAR}`));
+      row.append(el('span', 'bName', u.username), el('span', 'bWho', `${u.exhibited} ${u.exhibited === 1 ? _t("strom") : u.exhibited >= 2 && u.exhibited <= 4 ? _t("stromy") : _t("stromů")} · Ø ${fmt(u.avg, 1)}`), el('span', 'bScore', `${u.stars} ${STAR}`));
       li.appendChild(row); ou.appendChild(li);
     }
   }
