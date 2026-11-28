@@ -2,6 +2,7 @@
 // Každý další druh = další takový soubor. Zdroje a zdůvodnění hodnot: docs/KONCEPT.md.
 
 import type { PotType } from './types';
+import { _t, DEC } from '../i18n';
 
 export const P = {
   // --- klima a fenologie (teplotní suma nad +5 °C od 1. ledna) ---
@@ -132,9 +133,9 @@ export const P = {
 /** Typ stanoviště: growth = jak dobře substrát strom živí (mělká miska hůř než hluboký kontejner),
  *  needle = vliv na délku jehlic. */
 export const POT: Record<PotType, { name: string; growth: number; needle: number }> = {
-  ground: { name: 'Volná půda', growth: 1.0, needle: 1.0 },
-  training: { name: 'Pěstební nádoba', growth: 0.9, needle: 0.9 },
-  bonsai: { name: 'Bonsajová miska', growth: 0.75, needle: 0.72 },
+  ground: { name: _t("Volná půda"), growth: 1.0, needle: 1.0 },
+  training: { name: _t("Pěstební nádoba"), growth: 0.9, needle: 0.9 },
+  bonsai: { name: _t("Bonsajová miska"), growth: 0.75, needle: 0.72 },
 };
 /** Účinnost stanoviště v původních pravidlech (v1): miska strom živila výrazně hůř. */
 export const POT_GROWTH_V1: Record<PotType, number> = { ground: 1.0, training: 0.85, bonsai: 0.5 };
@@ -157,29 +158,29 @@ export interface PotSpec {
   menu?: boolean;
 }
 export const POTS: PotSpec[] = [
-  { id: 'ground', type: 'ground', name: 'Volná půda (záhon)', liters: 0, shape: 'ground', a: 0, b: 0, h: 0, color: 0, glaze: false },
-  { id: 't05', type: 'training', name: 'Sadbovací kelímek 0,5 l', liters: 0.5, shape: 'round', a: 10, b: 10, h: 9, color: 0x2b2b2d, glaze: false },
-  { id: 't2', type: 'training', name: 'Květináč terakota 2 l', liters: 2, shape: 'round', a: 17, b: 17, h: 13, color: 0xa5583a, glaze: false },
-  { id: 't5', type: 'training', name: 'Květináč terakota 5 l', liters: 5, shape: 'round', a: 23, b: 23, h: 18, color: 0xa5583a, glaze: false },
-  { id: 't10', type: 'training', name: 'Kontejner 10 l', liters: 10, shape: 'round', a: 29, b: 29, h: 22, color: 0x2b2b2d, glaze: false },
-  { id: 't25', type: 'training', name: 'Kontejner 25 l', liters: 25, shape: 'round', a: 39, b: 39, h: 29, color: 0x2b2b2d, glaze: false },
-  { id: 'b02', type: 'bonsai', name: 'Kulatá miska mame 0,2 l', liters: 0.2, shape: 'round', a: 11, b: 11, h: 3.5, color: 0x6b4634, glaze: false },
-  { id: 'b07', type: 'bonsai', name: 'Oválná miska 0,7 l, modrá glazura', liters: 0.7, shape: 'oval', a: 20, b: 15, h: 4, color: 0x3d5266, glaze: true },
-  { id: 'b15', type: 'bonsai', name: 'Obdélníková miska 1,5 l, neglazovaná', liters: 1.5, shape: 'rect', a: 27, b: 19, h: 5, color: 0x4f3a30, glaze: false },
-  { id: 'b25', type: 'bonsai', name: 'Obdélníková miska 2,5 l, neglazovaná', liters: 2.5, shape: 'rect', a: 34, b: 24, h: 5.5, color: 0x5a3f33, glaze: false },
-  { id: 'b3', type: 'bonsai', name: 'Oválná miska 3 l, zelená glazura', liters: 3, shape: 'oval', a: 36, b: 27, h: 6, color: 0x5d7262, glaze: true },
-  { id: 'b6', type: 'bonsai', name: 'Obdélníková miska 6 l, neglazovaná', liters: 6, shape: 'rect', a: 46, b: 33, h: 7.5, color: 0x7a4a36, glaze: false },
-  { id: 'b12', type: 'bonsai', name: 'Hluboká obdélníková miska 12 l', liters: 12, shape: 'rect', a: 52, b: 38, h: 11, color: 0x3c3f44, glaze: true },
+  { id: 'ground', type: 'ground', name: _t("Volná půda (záhon)"), liters: 0, shape: 'ground', a: 0, b: 0, h: 0, color: 0, glaze: false },
+  { id: 't05', type: 'training', name: _t("Sadbovací kelímek 0,5 l"), liters: 0.5, shape: 'round', a: 10, b: 10, h: 9, color: 0x2b2b2d, glaze: false },
+  { id: 't2', type: 'training', name: _t("Květináč terakota 2 l"), liters: 2, shape: 'round', a: 17, b: 17, h: 13, color: 0xa5583a, glaze: false },
+  { id: 't5', type: 'training', name: _t("Květináč terakota 5 l"), liters: 5, shape: 'round', a: 23, b: 23, h: 18, color: 0xa5583a, glaze: false },
+  { id: 't10', type: 'training', name: _t("Kontejner 10 l"), liters: 10, shape: 'round', a: 29, b: 29, h: 22, color: 0x2b2b2d, glaze: false },
+  { id: 't25', type: 'training', name: _t("Kontejner 25 l"), liters: 25, shape: 'round', a: 39, b: 39, h: 29, color: 0x2b2b2d, glaze: false },
+  { id: 'b02', type: 'bonsai', name: _t("Kulatá miska mame 0,2 l"), liters: 0.2, shape: 'round', a: 11, b: 11, h: 3.5, color: 0x6b4634, glaze: false },
+  { id: 'b07', type: 'bonsai', name: _t("Oválná miska 0,7 l, modrá glazura"), liters: 0.7, shape: 'oval', a: 20, b: 15, h: 4, color: 0x3d5266, glaze: true },
+  { id: 'b15', type: 'bonsai', name: _t("Obdélníková miska 1,5 l, neglazovaná"), liters: 1.5, shape: 'rect', a: 27, b: 19, h: 5, color: 0x4f3a30, glaze: false },
+  { id: 'b25', type: 'bonsai', name: _t("Obdélníková miska 2,5 l, neglazovaná"), liters: 2.5, shape: 'rect', a: 34, b: 24, h: 5.5, color: 0x5a3f33, glaze: false },
+  { id: 'b3', type: 'bonsai', name: _t("Oválná miska 3 l, zelená glazura"), liters: 3, shape: 'oval', a: 36, b: 27, h: 6, color: 0x5d7262, glaze: true },
+  { id: 'b6', type: 'bonsai', name: _t("Obdélníková miska 6 l, neglazovaná"), liters: 6, shape: 'rect', a: 46, b: 33, h: 7.5, color: 0x7a4a36, glaze: false },
+  { id: 'b12', type: 'bonsai', name: _t("Hluboká obdélníková miska 12 l"), liters: 12, shape: 'rect', a: 52, b: 38, h: 11, color: 0x3c3f44, glaze: true },
   // další tvary
-  { id: 'b08d', type: 'bonsai', name: 'Kulatá bubnová miska 0,8 l', liters: 0.8, shape: 'round', a: 16, b: 16, h: 6, color: 0x5a4336, glaze: false, profile: 'belly' },
-  { id: 'b10o', type: 'bonsai', name: 'Oválná vypouklá miska 1 l', liters: 1, shape: 'oval', a: 24, b: 18, h: 5, color: 0x5e4a3e, glaze: false, profile: 'belly' },
-  { id: 'b18m', type: 'bonsai', name: 'Mokko (čtyřlaločná) miska 1,8 l', liters: 1.8, shape: 'oval', a: 26, b: 20, h: 6, color: 0x5b4a40, glaze: false, profile: 'bowl', lobes: 4 },
-  { id: 'b20r', type: 'bonsai', name: 'Obdélníková miska se zaoblenými rohy 2 l', liters: 2, shape: 'rect', a: 30, b: 22, h: 5.5, color: 0x5a4034, glaze: false, profile: 'bowl', corner: 4 },
-  { id: 'b22f', type: 'bonsai', name: 'Obdélníková rozevřená miska 2,2 l', liters: 2.2, shape: 'rect', a: 30, b: 21, h: 6.5, color: 0x77634c, glaze: false, profile: 'flared', corner: 7 },
-  { id: 'b35s', type: 'bonsai', name: 'Čtvercová rozevřená miska 3,5 l', liters: 3.5, shape: 'rect', a: 20, b: 20, h: 12, color: 0x5f4636, glaze: false, profile: 'flared', corner: 8 },
-  { id: 'b40d', type: 'bonsai', name: 'Oválná miska s pásky 4 l', liters: 4, shape: 'oval', a: 40, b: 30, h: 7, color: 0x5c4338, glaze: false, profile: 'banded' },
-  { id: 'b50c', type: 'bonsai', name: 'Kaskádová vysoká miska 5 l', liters: 5, shape: 'rect', a: 16, b: 16, h: 26, color: 0x9a4a2c, glaze: false, profile: 'cascade', corner: 9 },
-  { id: 'b80b', type: 'bonsai', name: 'Obdélníková miska s pásky 8 l', liters: 8, shape: 'rect', a: 44, b: 32, h: 10, color: 0x6a4034, glaze: false, profile: 'banded', feet: 'cloud' },
+  { id: 'b08d', type: 'bonsai', name: _t("Kulatá bubnová miska 0,8 l"), liters: 0.8, shape: 'round', a: 16, b: 16, h: 6, color: 0x5a4336, glaze: false, profile: 'belly' },
+  { id: 'b10o', type: 'bonsai', name: _t("Oválná vypouklá miska 1 l"), liters: 1, shape: 'oval', a: 24, b: 18, h: 5, color: 0x5e4a3e, glaze: false, profile: 'belly' },
+  { id: 'b18m', type: 'bonsai', name: _t("Mokko (čtyřlaločná) miska 1,8 l"), liters: 1.8, shape: 'oval', a: 26, b: 20, h: 6, color: 0x5b4a40, glaze: false, profile: 'bowl', lobes: 4 },
+  { id: 'b20r', type: 'bonsai', name: _t("Obdélníková miska se zaoblenými rohy 2 l"), liters: 2, shape: 'rect', a: 30, b: 22, h: 5.5, color: 0x5a4034, glaze: false, profile: 'bowl', corner: 4 },
+  { id: 'b22f', type: 'bonsai', name: _t("Obdélníková rozevřená miska 2,2 l"), liters: 2.2, shape: 'rect', a: 30, b: 21, h: 6.5, color: 0x77634c, glaze: false, profile: 'flared', corner: 7 },
+  { id: 'b35s', type: 'bonsai', name: _t("Čtvercová rozevřená miska 3,5 l"), liters: 3.5, shape: 'rect', a: 20, b: 20, h: 12, color: 0x5f4636, glaze: false, profile: 'flared', corner: 8 },
+  { id: 'b40d', type: 'bonsai', name: _t("Oválná miska s pásky 4 l"), liters: 4, shape: 'oval', a: 40, b: 30, h: 7, color: 0x5c4338, glaze: false, profile: 'banded' },
+  { id: 'b50c', type: 'bonsai', name: _t("Kaskádová vysoká miska 5 l"), liters: 5, shape: 'rect', a: 16, b: 16, h: 26, color: 0x9a4a2c, glaze: false, profile: 'cascade', corner: 9 },
+  { id: 'b80b', type: 'bonsai', name: _t("Obdélníková miska s pásky 8 l"), liters: 8, shape: 'rect', a: 44, b: 32, h: 10, color: 0x6a4034, glaze: false, profile: 'banded', feet: 'cloud' },
 ];
 /** Bonsajové misky v nabídce: nejdřív se volí objem, pak tvar. Každý tvar se vyrábí v několika objemech;
  *  rozměry se odvodí z předlohy (ref) podle třetí odmocniny poměru objemů. Starší misky z katalogu, které do
@@ -187,19 +188,19 @@ export const POTS: PotSpec[] = [
 export interface PotFamily { id: string; name: string; ref: string; min: number; max: number; color?: number; glaze?: boolean }
 export const POT_VOLUMES = [0.2, 0.4, 0.7, 1, 1.5, 2.5, 4, 6, 10, 15];
 export const POT_FAMILIES: PotFamily[] = [
-  { id: 'rect', name: 'Obdélníková miska', ref: 'b15', min: 0.4, max: 15 },
-  { id: 'rectr', name: 'Obdélníková se zaoblenými rohy', ref: 'b20r', min: 0.7, max: 6 },
-  { id: 'rectf', name: 'Obdélníková rozevřená', ref: 'b22f', min: 0.7, max: 10 },
-  { id: 'rectband', name: 'Obdélníková s pásky na nožkách', ref: 'b80b', min: 2.5, max: 15 },
-  { id: 'deep', name: 'Hluboká obdélníková, glazovaná', ref: 'b12', min: 4, max: 15 },
-  { id: 'oval', name: 'Oválná miska', ref: 'b07', min: 0.4, max: 10, color: 0x5b4536, glaze: false },
-  { id: 'ovalb', name: 'Oválná vypouklá', ref: 'b10o', min: 0.4, max: 4 },
-  { id: 'ovalband', name: 'Oválná s pásky', ref: 'b40d', min: 1.5, max: 10 },
-  { id: 'mokko', name: 'Mokko (čtyřlaločná)', ref: 'b18m', min: 0.7, max: 6 },
-  { id: 'mame', name: 'Kulatá mělká (mame)', ref: 'b02', min: 0.2, max: 1 },
-  { id: 'drum', name: 'Kulatá bubnová', ref: 'b08d', min: 0.4, max: 4 },
-  { id: 'square', name: 'Čtvercová rozevřená', ref: 'b35s', min: 1, max: 6 },
-  { id: 'cascade', name: 'Kaskádová vysoká', ref: 'b50c', min: 1, max: 10 },
+  { id: 'rect', name: _t("Obdélníková miska"), ref: 'b15', min: 0.4, max: 15 },
+  { id: 'rectr', name: _t("Obdélníková se zaoblenými rohy"), ref: 'b20r', min: 0.7, max: 6 },
+  { id: 'rectf', name: _t("Obdélníková rozevřená"), ref: 'b22f', min: 0.7, max: 10 },
+  { id: 'rectband', name: _t("Obdélníková s pásky na nožkách"), ref: 'b80b', min: 2.5, max: 15 },
+  { id: 'deep', name: _t("Hluboká obdélníková, glazovaná"), ref: 'b12', min: 4, max: 15 },
+  { id: 'oval', name: _t("Oválná miska"), ref: 'b07', min: 0.4, max: 10, color: 0x5b4536, glaze: false },
+  { id: 'ovalb', name: _t("Oválná vypouklá"), ref: 'b10o', min: 0.4, max: 4 },
+  { id: 'ovalband', name: _t("Oválná s pásky"), ref: 'b40d', min: 1.5, max: 10 },
+  { id: 'mokko', name: _t("Mokko (čtyřlaločná)"), ref: 'b18m', min: 0.7, max: 6 },
+  { id: 'mame', name: _t("Kulatá mělká (mame)"), ref: 'b02', min: 0.2, max: 1 },
+  { id: 'drum', name: _t("Kulatá bubnová"), ref: 'b08d', min: 0.4, max: 4 },
+  { id: 'square', name: _t("Čtvercová rozevřená"), ref: 'b35s', min: 1, max: 6 },
+  { id: 'cascade', name: _t("Kaskádová vysoká"), ref: 'b50c', min: 1, max: 10 },
 ];
 {
   // starší misky z katalogu: ke kterému tvaru patří
@@ -215,7 +216,7 @@ export const POT_FAMILIES: PotFamily[] = [
       if (old) { old.menu = true; continue; }
       const k = Math.cbrt(L / ref.liters);
       POTS.push({
-        ...ref, id: `b-${f.id}-${L}`, name: `${f.name} ${String(L).replace('.', ',')} l`, liters: L, family: f.id, menu: true,
+        ...ref, id: `b-${f.id}-${L}`, name: `${f.name} ${String(L).replace('.', DEC)} l`, liters: L, family: f.id, menu: true,
         a: round(ref.a * k, 0.5), b: round(ref.b * k, 0.5), h: round(ref.h * k, 0.25), color: f.color ?? ref.color, glaze: f.glaze ?? ref.glaze,
       });
     }
@@ -228,27 +229,27 @@ export const familyOf = (id: string | undefined) => POT_FAMILIES.find((f) => f.i
 /** Barvy misek: neglazovaná kamenina a běžné glazury. '' = barva z katalogu. */
 export interface Glaze { id: string; name: string; color: number; glossy: boolean }
 export const GLAZES: Glaze[] = [
-  { id: '', name: 'Původní barva misky', color: 0, glossy: false },
-  { id: 'brown', name: 'Neglazovaná hnědá', color: 0x5a3f33, glossy: false },
-  { id: 'red', name: 'Neglazovaná červená (terakota)', color: 0x74402e, glossy: false },
-  { id: 'grey', name: 'Neglazovaná šedá', color: 0x5b5a57, glossy: false },
-  { id: 'cream', name: 'Krémová glazura', color: 0xb5a98a, glossy: true },
-  { id: 'blue', name: 'Modrá glazura (kobalt)', color: 0x1f3357, glossy: true },
-  { id: 'sky', name: 'Světle modrá glazura', color: 0x56758c, glossy: true },
-  { id: 'green', name: 'Zelená glazura (celadon)', color: 0x4d6b57, glossy: true },
-  { id: 'oxblood', name: 'Tmavě červená glazura', color: 0x4a1512, glossy: true },
-  { id: 'ochre', name: 'Okrová glazura', color: 0x8a6426, glossy: true },
-  { id: 'black', name: 'Černá glazura', color: 0x1c1c1f, glossy: true },
-  { id: 'white', name: 'Bílá glazura', color: 0xc9c6bd, glossy: true },
+  { id: '', name: _t("Původní barva misky"), color: 0, glossy: false },
+  { id: 'brown', name: _t("Neglazovaná hnědá"), color: 0x5a3f33, glossy: false },
+  { id: 'red', name: _t("Neglazovaná červená (terakota)"), color: 0x74402e, glossy: false },
+  { id: 'grey', name: _t("Neglazovaná šedá"), color: 0x5b5a57, glossy: false },
+  { id: 'cream', name: _t("Krémová glazura"), color: 0xb5a98a, glossy: true },
+  { id: 'blue', name: _t("Modrá glazura (kobalt)"), color: 0x1f3357, glossy: true },
+  { id: 'sky', name: _t("Světle modrá glazura"), color: 0x56758c, glossy: true },
+  { id: 'green', name: _t("Zelená glazura (celadon)"), color: 0x4d6b57, glossy: true },
+  { id: 'oxblood', name: _t("Tmavě červená glazura"), color: 0x4a1512, glossy: true },
+  { id: 'ochre', name: _t("Okrová glazura"), color: 0x8a6426, glossy: true },
+  { id: 'black', name: _t("Černá glazura"), color: 0x1c1c1f, glossy: true },
+  { id: 'white', name: _t("Bílá glazura"), color: 0xc9c6bd, glossy: true },
 ];
 /** Plevel v nádobě (pravidla v12). load = jakou část kapacity nádoby pro kořeny zabere dorostlá rostlina,
  *  gdd = teplotní suma do plné velikosti, w = podíl mezi náletem, variants = počet tvarů v src/weeds.json. */
 export type WeedKind = 'dandelion' | 'grass' | 'celandine' | 'nettle';
 export const WEEDS: Record<WeedKind, { name: string; load: number; gdd: number; w: number; size: number; winter: number }> = {
-  dandelion: { name: 'Pampeliška', load: 0.045, gdd: 2200, w: 0.34, size: 9, winter: 0.85 },
-  grass: { name: 'Trs trávy', load: 0.05, gdd: 1600, w: 0.3, size: 11, winter: 0.7 },
-  celandine: { name: 'Orsej', load: 0.03, gdd: 900, w: 0.2, size: 8, winter: 0.35 },
-  nettle: { name: 'Kopřiva', load: 0.035, gdd: 1400, w: 0.16, size: 7, winter: 0.5 },
+  dandelion: { name: _t("Pampeliška"), load: 0.045, gdd: 2200, w: 0.34, size: 9, winter: 0.85 },
+  grass: { name: _t("Trs trávy"), load: 0.05, gdd: 1600, w: 0.3, size: 11, winter: 0.7 },
+  celandine: { name: _t("Orsej"), load: 0.03, gdd: 900, w: 0.2, size: 8, winter: 0.35 },
+  nettle: { name: _t("Kopřiva"), load: 0.035, gdd: 1400, w: 0.16, size: 7, winter: 0.5 },
 };
 export const WEED_RATE = 0.9; // náletů za rok na odmocninu z plochy substrátu v dm² (miska 27×19 cm ≈ 2 za rok)
 export const WEED_MAX = 8;

@@ -3,6 +3,7 @@
 // v supabase/migrations. Paměťový backend (?online=demo) slouží k vyzkoušení rozhraní bez serveru.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Action } from './sim/types';
+import { _t } from './i18n';
 
 declare const __SUPABASE_URL__: string;
 declare const __SUPABASE_ANON_KEY__: string;
@@ -55,17 +56,17 @@ export interface Backend {
 /** Chyby serveru v češtině (zbytek se ukáže tak, jak přišel). */
 export function czError(e: unknown): string {
   const m = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
-  if (/invalid login credentials/i.test(m)) return 'Špatný e-mail nebo heslo.';
-  if (/already registered|already been registered|user_already_exists/i.test(m)) return 'Na tento e-mail už účet existuje – přihlaste se.';
-  if (/email not confirmed/i.test(m)) return 'E-mail ještě není potvrzený – klikněte na odkaz, který vám přišel.';
-  if (/password.*(at least|6 char|short)/i.test(m)) return 'Heslo musí mít aspoň 6 znaků.';
-  if (/rate limit|too many/i.test(m)) return 'Příliš mnoho pokusů – zkuste to za chvíli.';
-  if (/invalid.*email|email.*invalid|unable to validate email/i.test(m)) return 'Neplatná e-mailová adresa.';
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return 'Server je nedostupný – zkontrolujte připojení.';
-  if (/row-level security|violates row-level|permission denied/i.test(m)) return 'K tomu nemáte oprávnění.';
-  if (/profiles_username_key|duplicate key/i.test(m)) return 'Tato přezdívka už je obsazená.';
-  if (/check constraint|violates check/i.test(m)) return 'Údaje neprošly kontrolou (přezdívka 3–24 znaků, název do 60 znaků, menší náhled).';
-  return m || 'Neznámá chyba.';
+  if (/invalid login credentials/i.test(m)) return _t("Špatný e-mail nebo heslo.");
+  if (/already registered|already been registered|user_already_exists/i.test(m)) return _t("Na tento e-mail už účet existuje – přihlaste se.");
+  if (/email not confirmed/i.test(m)) return _t("E-mail ještě není potvrzený – klikněte na odkaz, který vám přišel.");
+  if (/password.*(at least|6 char|short)/i.test(m)) return _t("Heslo musí mít aspoň 6 znaků.");
+  if (/rate limit|too many/i.test(m)) return _t("Příliš mnoho pokusů – zkuste to za chvíli.");
+  if (/invalid.*email|email.*invalid|unable to validate email/i.test(m)) return _t("Neplatná e-mailová adresa.");
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return _t("Server je nedostupný – zkontrolujte připojení.");
+  if (/row-level security|violates row-level|permission denied/i.test(m)) return _t("K tomu nemáte oprávnění.");
+  if (/profiles_username_key|duplicate key/i.test(m)) return _t("Tato přezdívka už je obsazená.");
+  if (/check constraint|violates check/i.test(m)) return _t("Údaje neprošly kontrolou (přezdívka 3–24 znaků, název do 60 znaků, menší náhled).");
+  return m || _t("Neznámá chyba.");
 }
 
 const num = (x: unknown) => (x === null || x === undefined ? null : Number(x));
@@ -85,7 +86,7 @@ function supabaseBackend(url: string, key: string): Backend {
     let username = data?.username as string | undefined;
     if (!username) {
       // účet bez profilu (vznikl dřív, než databáze profily znala): založí se podle e-mailu
-      const base = (email.split('@')[0] || 'hráč').replace(/[<>"\\]/g, '').slice(0, 18).padEnd(3, '_');
+      const base = (email.split('@')[0] || _t("hráč")).replace(/[<>"\\]/g, '').slice(0, 18).padEnd(3, '_');
       for (let k = 0; k < 5 && !username; k++) {
         const name = k ? `${base}-${Math.floor(100 + Math.random() * 900)}` : base;
         const { error } = await sb.from('profiles').insert({ id: uid, username: name });
@@ -127,7 +128,7 @@ function supabaseBackend(url: string, key: string): Backend {
     async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: here() }); fail(error); },
     async updatePassword(password) { const { error } = await sb.auth.updateUser({ password }); fail(error); },
     async setUsername(name) {
-      if (!me) throw new Error('Nejste přihlášeni.');
+      if (!me) throw new Error(_t("Nejste přihlášeni."));
       const { error } = await sb.from('profiles').update({ username: name }).eq('id', me.id);
       fail(error);
       me = { ...me, username: name };
@@ -168,7 +169,7 @@ function supabaseBackend(url: string, key: string): Backend {
       return Object.fromEntries((data ?? []).map((r) => [String(r.tree_id), Number(r.stars)]));
     },
     async rate(id, stars) {
-      if (!me) throw new Error('Nejste přihlášeni.');
+      if (!me) throw new Error(_t("Nejste přihlášeni."));
       const { error } = await sb.from('game_ratings').upsert({ tree_id: id, rater: me.id, stars }, { onConflict: 'tree_id,rater' });
       fail(error);
     },
@@ -204,7 +205,7 @@ function demoBackend(): Backend {
   const subs: ((u: OnlineUser | null, recovery: boolean) => void)[] = [];
   const emit = () => { for (const f of subs) f(me, false); };
   const wait = () => new Promise((r) => setTimeout(r, 60));
-  const need = () => { if (!me) throw new Error('Nejste přihlášeni.'); return me; };
+  const need = () => { if (!me) throw new Error(_t("Nejste přihlášeni.")); return me; };
   const votesOf = (id: string) => [...ratings].filter(([k]) => k.startsWith(id + '|')).map(([, v]) => v);
   const avg = (v: number[]) => (v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null);
   let n = 0;
@@ -218,7 +219,7 @@ function demoBackend(): Backend {
       await wait();
       if ([...users.values()].some((u) => u.email === email)) throw new Error('User already registered');
       if (password.length < 6) throw new Error('Password should be at least 6 characters');
-      let name = username.trim().slice(0, 20) || 'hráč', k = 0;
+      let name = username.trim().slice(0, 20) || _t("hráč"), k = 0;
       while ([...users.values()].some((u) => u.username.toLowerCase() === name.toLowerCase())) name = `${username.trim().slice(0, 20)}-${++k}`;
       const u = { id: id(), email, username: name, password };
       users.set(u.id, u);

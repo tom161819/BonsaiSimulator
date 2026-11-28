@@ -31,6 +31,10 @@ Vývojový server běží na http://localhost:5173. `npm run build` vytvoří st
 
 Hra je připravená na GitHub Pages se Supabase – ve stejném projektu jako aplikace Bonsai deník, takže jedna registrace platí pro obě: přihlášení a registrace, sbírka uložená v účtu, **výstava** stromů s hodnocením 1–10 hvězdičkami a žebříčky stromů a hráčů. Zprovoznění, ochrana dat a vlastní doména: [docs/ONLINE.md](docs/ONLINE.md). Bez serveru se stromy ukládají jen v prohlížeči; vyzkoušet online část bez serveru jde s `?online=demo`.
 
+## Jazyky
+
+Hra je česky, anglicky a německy. Jazyk se volí vlajkou na úvodní stránce (bonsaier.com) nebo v Nastavení; bez volby podle jazyka prohlížeče (lze vynutit i adresou `?lang=en`). Klíčem překladu je český text: v kódu `_t("Text")`, s hodnotami `_tf("Odstraní {0} %", pct)`; statický text stránky se přeloží při startu. Slovníky jsou v `src/i18n/<jazyk>.json`, seznam všech textů v `src/i18n/keys.json` (`npm run i18n`); test hlídá, že má každý text překlad se stejnými `{0}`. Nový jazyk = nový slovník + položka v `LANGS` (`src/i18n.ts`) a vlajka.
+
 ## Ovládání
 
 - **Najetí myší** na výhon nebo pupen ukáže, co zásah udělá; **kliknutí** ho provede. Na dotykovém displeji ťuknutí vybere a tlačítko *Provést* potvrdí.

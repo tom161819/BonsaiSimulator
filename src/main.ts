@@ -9,7 +9,7 @@ import { createBackend, czError, shrinkThumb, type CloudTree } from './online';
 import { initOnline } from './onlineUi';
 import { BACKDROPS, TABLES, loadSettings, saveSettings } from './scenery';
 import type { Quality } from './scenery';
-import { MONTHS, dateOf } from './sim/climate';
+import { dateOf } from './sim/climate';
 import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf } from './sim/util';
 import type { Action, ActionInput, PotType, State, Vec3 } from './sim/types';
 import { bendShoot, deadwood, splitShoot, wholeBranch } from './sim/actions';
@@ -18,8 +18,13 @@ import { createKeyHints } from './keyhints';
 import { SPECIES, SPECIES_ORDER, speciesOf } from './sim/species';
 import samplesJson from './samples.json';
 import sampleThumbs from './sampleThumbs.json';
+import { _t, _tf, DEC, LANG, LANGS, LOCALE, dayMonth, setLang, translateDom } from './i18n';
+import type { Lang } from './i18n';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+// statický text stránky (page.html) do zvoleného jazyka; dynamické texty jdou přes _t / _tf
+translateDom(document.body);
+document.documentElement.lang = LANG;
 const SAVE = 'bonsai-simulator-v1';
 /** rules = verze pravidel růstu; hry uložené před zavedením verzí ji nemají a rostly podle v1 */
 interface Save { seed: number; actions: Action[]; day: number; rules?: number; species?: string }
@@ -84,61 +89,61 @@ function persist() {
 
 const fmtDate = (day: number) => {
   const d = dateOf(doyOf(day));
-  return `${d.day}. ${MONTHS[d.month]} · ${yearOf(day) + 1}. rok`;
+  return _tf("{0} · {1}. rok", dayMonth(d.day, d.month), yearOf(day) + 1);
 };
-const cm = (x: number) => (x >= 100 ? `${(x / 100).toFixed(2).replace('.', ',')} m` : `${x.toFixed(1).replace('.', ',')} cm`);
+const cm = (x: number) => (x >= 100 ? `${(x / 100).toFixed(2).replace('.', DEC)} m` : `${x.toFixed(1).replace('.', DEC)} cm`);
 
 function phase(s: State): { name: string; hint: string; season: string } {
   const doy = doyOf(s.day), year = yearOf(s.day);
   const sp = speciesOf(s), leafy = sp.kind === 'leafy';
-  if (s.stage === 'seed') return { name: 'Semínko v zemi', hint: 'Vyseto 1. dubna. Vyklíčí, až se půda prohřeje – pusťte čas.', season: 'spring' };
-  if (s.stage === 'dead') return { name: 'Strom odumřel', hint: 'Strom nepřežil – přišel o všechno živé nebo nevydržel příliš tvrdé přesazení. Vraťte poslední zásah nebo se posuňte v čase zpět.', season: 'winter' };
+  if (s.stage === 'seed') return { name: _t("Semínko v zemi"), hint: _t("Vyseto 1. dubna. Vyklíčí, až se půda prohřeje – pusťte čas."), season: 'spring' };
+  if (s.stage === 'dead') return { name: _t("Strom odumřel"), hint: _t("Strom nepřežil – přišel o všechno živé nebo nevydržel příliš tvrdé přesazení. Vraťte poslední zásah nebo se posuňte v čase zpět."), season: 'winter' };
   if (year === 0) {
-    if (doy < 150) return { name: 'Klíčení', hint: sp.hypogeal ? 'Žalud klíčí pod zemí, dělohy zůstávají v něm. První rok se nic nestříhá.' : 'Hypokotyl vynáší dělohy nad zem. První rok se nic nestříhá.', season: 'spring' };
-    if (doy < P.seedlingBudSetDoy) return { name: 'Růst epikotylu', hint: leafy ? 'Semenáček roste volně a rozvíjí první pravé listy.' : 'Semenáček roste volně a nese jednotlivé primární jehlice.', season: 'summer' };
+    if (doy < 150) return { name: _t("Klíčení"), hint: sp.hypogeal ? _t("Žalud klíčí pod zemí, dělohy zůstávají v něm. První rok se nic nestříhá.") : _t("Hypokotyl vynáší dělohy nad zem. První rok se nic nestříhá."), season: 'spring' };
+    if (doy < P.seedlingBudSetDoy) return { name: _t("Růst epikotylu"), hint: leafy ? _t("Semenáček roste volně a rozvíjí první pravé listy.") : _t("Semenáček roste volně a nese jednotlivé primární jehlice."), season: 'summer' };
   }
   const flushGdd = leafy ? sp.flushGdd : P.flushGdd, span = leafy ? sp.elongSpanGdd : P.elongSpanGdd, budSet = leafy ? sp.budSetGdd : P.budSetGdd;
   const fallStart = leafy ? sp.colorDoy - 8 : P.shedStartDoy, fallEnd = leafy ? sp.fallDoy : P.shedEndDoy;
-  if (s.gdd < flushGdd && doy < 180) return { name: 'Vegetační klid', hint: 'Pupeny čekají na teplo. Vhodná doba na výběr pupenů a hrubý řez.', season: doy < 60 ? 'winter' : 'spring' };
+  if (s.gdd < flushGdd && doy < 180) return { name: _t("Vegetační klid"), hint: _t("Pupeny čekají na teplo. Vhodná doba na výběr pupenů a hrubý řez."), season: doy < 60 ? 'winter' : 'spring' };
   if (s.gdd < Math.min(flushGdd + span + 40, budSet) && doy < 200 && year > 0)
     return leafy
-      ? { name: 'Rašení a růst výhonů', hint: 'Nové výhony se prodlužují. Kliknutím na výhon ho zaštípnete; u většiny druhů pak ještě letos vyraší znovu.', season: 'spring' }
-      : { name: 'Prodlužování svíček', hint: 'Teď se zaštipují svíčky: kliknutím na svíčku ji zkrátíte. Zkrácený výhon doroste jen ze zbylé části.', season: 'spring' };
-  if (s.gdd < budSet && doy < 220) return { name: 'Vyzrávání letorostů', hint: leafy ? 'Výhony dřevnatí. Řez teď ještě vyvolá nový růst nebo pupeny na příští rok.' : 'Jehlice ještě dorůstají. Řez letorostu teď vyvolá nové pupeny ještě letos.', season: 'summer' };
-  if (doy < fallStart) return { name: 'Zakládání pupenů', hint: 'V pupenech se rozhoduje o délce příštích výhonů. Řez po tomto termínu už letos pupeny nevytvoří.', season: 'summer' };
+      ? { name: _t("Rašení a růst výhonů"), hint: _t("Nové výhony se prodlužují. Kliknutím na výhon ho zaštípnete; u většiny druhů pak ještě letos vyraší znovu."), season: 'spring' }
+      : { name: _t("Prodlužování svíček"), hint: _t("Teď se zaštipují svíčky: kliknutím na svíčku ji zkrátíte. Zkrácený výhon doroste jen ze zbylé části."), season: 'spring' };
+  if (s.gdd < budSet && doy < 220) return { name: _t("Vyzrávání letorostů"), hint: leafy ? _t("Výhony dřevnatí. Řez teď ještě vyvolá nový růst nebo pupeny na příští rok.") : _t("Jehlice ještě dorůstají. Řez letorostu teď vyvolá nové pupeny ještě letos."), season: 'summer' };
+  if (doy < fallStart) return { name: _t("Zakládání pupenů"), hint: _t("V pupenech se rozhoduje o délce příštích výhonů. Řez po tomto termínu už letos pupeny nevytvoří."), season: 'summer' };
   if (doy < fallEnd) return leafy
-    ? { name: 'Barvení a opad listí', hint: sp.marcescent > 0 ? 'Listí se barví; část suchých listů zůstane na stromě do jara.' : 'Listí se barví a opadává. Po opadu je dobře vidět stavba koruny.', season: 'autumn' }
-    : { name: 'Opad starých jehlic', hint: 'Nejstarší ročník jehlic žloutne a opadává. Doba na výběr pupenů – vylomte přebytečné.', season: 'autumn' };
-  return { name: 'Vegetační klid', hint: leafy ? 'Strom je bez listí a odpočívá. Vhodná doba na drátování a řez podle stavby koruny.' : 'Strom odpočívá. Vhodná doba na výběr pupenů a hrubý řez.', season: doy > 330 ? 'winter' : 'autumn' };
+    ? { name: _t("Barvení a opad listí"), hint: sp.marcescent > 0 ? _t("Listí se barví; část suchých listů zůstane na stromě do jara.") : _t("Listí se barví a opadává. Po opadu je dobře vidět stavba koruny."), season: 'autumn' }
+    : { name: _t("Opad starých jehlic"), hint: _t("Nejstarší ročník jehlic žloutne a opadává. Doba na výběr pupenů – vylomte přebytečné."), season: 'autumn' };
+  return { name: _t("Vegetační klid"), hint: leafy ? _t("Strom je bez listí a odpočívá. Vhodná doba na drátování a řez podle stavby koruny.") : _t("Strom odpočívá. Vhodná doba na výběr pupenů a hrubý řez."), season: doy > 330 ? 'winter' : 'autumn' };
 }
 
 /** Sloupec období: v prvním roce vývoj semenáčku, pak roční cyklus stromu. Názvy odpovídají phase(). */
 const PHASES_SEEDLING: [string, string, string][] = [
-  ['Semínko v zemi', 'duben', 'Pusťte čas. Semínko vyklíčí, až se půda prohřeje.'],
-  ['Klíčení', 'duben–květen', 'Žádné zásahy. Semenáček žije ze zásob a z děloh.'],
-  ['Růst epikotylu', 'červen–srpen', 'Nechte růst. První rok se nestříhá ani nedrátuje.'],
-  ['Zakládání pupenů', 'srpen–září', 'Zakládá se první terminální pupen. Žádné zásahy.'],
-  ['Opad starých jehlic', 'září–říjen', 'První rok ještě nic neopadává. Bez zásahů.'],
-  ['Vegetační klid', 'listopad–duben', 'Na jaře, až začnou nalévat pupeny, lze semenáček přesadit do většího květináče.'],
+  [_t("Semínko v zemi"), _t("duben"), _t("Pusťte čas. Semínko vyklíčí, až se půda prohřeje.")],
+  [_t("Klíčení"), _t("duben–květen"), _t("Žádné zásahy. Semenáček žije ze zásob a z děloh.")],
+  [_t("Růst epikotylu"), _t("červen–srpen"), _t("Nechte růst. První rok se nestříhá ani nedrátuje.")],
+  [_t("Zakládání pupenů"), _t("srpen–září"), _t("Zakládá se první terminální pupen. Žádné zásahy.")],
+  [_t("Opad starých jehlic"), _t("září–říjen"), _t("První rok ještě nic neopadává. Bez zásahů.")],
+  [_t("Vegetační klid"), _t("listopad–duben"), _t("Na jaře, až začnou nalévat pupeny, lze semenáček přesadit do většího květináče.")],
 ];
 const PHASES_TREE: [string, string, string][] = [
-  ['Vegetační klid', 'listopad–duben',
-    'Hrubý řez a odstranění celých větví. Drátování – kůra teď drží na dřevě nejlépe. Výběr pupenů: u silných vrcholů nechte dva. Koncem období, když pupeny nalévají, je nejlepší čas na přesazení.'],
-  ['Prodlužování svíček', 'duben–červen',
-    'Zaštipování svíček: silné zkraťte o třetinu až polovinu, slabé nechte být. Nedrátujte a nepřesazujte – kůra se snadno odlupuje a strom je nejzranitelnější.'],
-  ['Vyzrávání letorostů', 'červen–červenec',
-    'Zkrácení vyzrálých letorostů tak, aby zůstaly jehlice – u řezu se ještě letos založí nové pupeny. Kontrolujte dráty, v době tloustnutí zarůstají nejrychleji.'],
-  ['Zakládání pupenů', 'červenec–září',
-    'Nechte strom růst, v pupenech se rozhoduje o příštím roce. Řez už letos nové pupeny nevytvoří. Koncem srpna je náhradní termín přesazení. Hlídejte zarůstající dráty.'],
-  ['Opad starých jehlic', 'září–říjen',
-    'Výběr pupenů – vylomte přebytečné. Začíná vhodná doba na drátování. Sundejte dráty, u kterých tvar už drží.'],
+  [_t("Vegetační klid"), _t("listopad–duben"),
+    _t("Hrubý řez a odstranění celých větví. Drátování – kůra teď drží na dřevě nejlépe. Výběr pupenů: u silných vrcholů nechte dva. Koncem období, když pupeny nalévají, je nejlepší čas na přesazení.")],
+  [_t("Prodlužování svíček"), _t("duben–červen"),
+    _t("Zaštipování svíček: silné zkraťte o třetinu až polovinu, slabé nechte být. Nedrátujte a nepřesazujte – kůra se snadno odlupuje a strom je nejzranitelnější.")],
+  [_t("Vyzrávání letorostů"), _t("červen–červenec"),
+    _t("Zkrácení vyzrálých letorostů tak, aby zůstaly jehlice – u řezu se ještě letos založí nové pupeny. Kontrolujte dráty, v době tloustnutí zarůstají nejrychleji.")],
+  [_t("Zakládání pupenů"), _t("červenec–září"),
+    _t("Nechte strom růst, v pupenech se rozhoduje o příštím roce. Řez už letos nové pupeny nevytvoří. Koncem srpna je náhradní termín přesazení. Hlídejte zarůstající dráty.")],
+  [_t("Opad starých jehlic"), _t("září–říjen"),
+    _t("Výběr pupenů – vylomte přebytečné. Začíná vhodná doba na drátování. Sundejte dráty, u kterých tvar už drží.")],
 ];
 const PHASES_LEAFY: [string, string, string][] = [
-  ['Vegetační klid', 'listopad–duben', 'Bez listí je vidět celá stavba: hrubý řez, výběr větví a drátování. Koncem období, když pupeny nalévají, je čas na přesazení.'],
-  ['Rašení a růst výhonů', 'duben–červen', 'Zaštipování nových výhonů na 1–3 listy. Po zaštípnutí většina druhů vyraší podruhé – tak vzniká jemné větvení. Nedrátovat, kůra se snadno odlupuje.'],
-  ['Vyzrávání letorostů', 'červen–červenec', 'Zkracování vyzrálých výhonů. Kontrolujte dráty – listnáče tloustnou rychle a tenká kůra se snadno poznamená.'],
-  ['Zakládání pupenů', 'červenec–září', 'Nechte strom nabrat sílu. Řez teď už nový růst nevyvolá, jen pupeny na příští rok.'],
-  ['Barvení a opad listí', 'září–listopad', 'Listí se barví a opadává. Začíná doba na drátování a úpravu stavby.'],
+  [_t("Vegetační klid"), _t("listopad–duben"), _t("Bez listí je vidět celá stavba: hrubý řez, výběr větví a drátování. Koncem období, když pupeny nalévají, je čas na přesazení.")],
+  [_t("Rašení a růst výhonů"), _t("duben–červen"), _t("Zaštipování nových výhonů na 1–3 listy. Po zaštípnutí většina druhů vyraší podruhé – tak vzniká jemné větvení. Nedrátovat, kůra se snadno odlupuje.")],
+  [_t("Vyzrávání letorostů"), _t("červen–červenec"), _t("Zkracování vyzrálých výhonů. Kontrolujte dráty – listnáče tloustnou rychle a tenká kůra se snadno poznamená.")],
+  [_t("Zakládání pupenů"), _t("červenec–září"), _t("Nechte strom nabrat sílu. Řez teď už nový růst nevyvolá, jen pupeny na příští rok.")],
+  [_t("Barvení a opad listí"), _t("září–listopad"), _t("Listí se barví a opadává. Začíná doba na drátování a úpravu stavby.")],
 ];
 let phaseKey = '';
 function refreshPhases(s: State, active: string) {
@@ -179,28 +184,28 @@ function describeWire(p: Pick): Described | null {
   if (ctrlHeld && p.type === 'shoot' && !sh.elong && sh.parent >= 0) {
     const same = pivot && pivot.shoot === sh.id && Math.abs(pivot.t - p.t) < 0.06;
     return {
-      title: same ? 'Zrušit bod ohybu' : 'Položit bod ohybu', pick: { type: 'shoot', shoot: sh.id, t: p.t }, own: true,
-      detail: same ? 'Další tah zase ohne větev podle posuvníku Délka ohybu.' : 'Příští tah za větev ji ohne odsud k místu, které držíte. Tak jde jednu větev ohnout na víc místech za sebou.',
+      title: same ? _t("Zrušit bod ohybu") : _t("Položit bod ohybu"), pick: { type: 'shoot', shoot: sh.id, t: p.t }, own: true,
+      detail: same ? _t("Další tah zase ohne větev podle posuvníku Délka ohybu.") : _t("Příští tah za větev ji ohne odsud k místu, které držíte. Tak jde jednu větev ohnout na víc místech za sebou."),
       danger: '', action: null,
     };
   }
-  const fromPivot = pivot && pivot.shoot === sh.id && pl && pl.at > 0 ? ' od bodu ohybu' : '';
+  const fromPivot = pivot && pivot.shoot === sh.id && pl && pl.at > 0 ? _t(" od bodu ohybu") : '';
   if (sh.wire) {
     const hold = Math.round(sh.wire.set * 100);
     return {
-      title: 'Sundat drát', pick,
-      detail: `Tvar zatím drží z ${hold} %${hold < 100 ? ' – zbytek ohybu se vrátí' : ''}. Tažením můžete větev doohnout${fromPivot}${pl ? ` (ohne se ${cm(pl.zone)} před rukou)` : ''}; Ctrl + klik položí bod ohybu.`,
-      danger: sh.scar ? 'Drát už zarostl do kůry a nechá jizvu.' : '',
-      action: { type: 'unwire', shoot: sh.id, label: `Sundán drát (tvar držel z ${hold} %)` },
+      title: _t("Sundat drát"), pick,
+      detail: _tf("Tvar zatím drží z {0} %{1}. Tažením můžete větev doohnout{2}{3}; Ctrl + klik položí bod ohybu.", hold, hold < 100 ? _t(" – zbytek ohybu se vrátí") : '', fromPivot, pl ? _tf(" (ohne se {0} před rukou)", cm(pl.zone)) : ''),
+      danger: sh.scar ? _t("Drát už zarostl do kůry a nechá jizvu.") : '',
+      action: { type: 'unwire', shoot: sh.id, label: _tf("Sundán drát (tvar držel z {0} %)", hold) },
     };
   }
-  if (sh.parent < 0) return { title: 'Kmen u země', detail: 'Sklon celého stromu se mění při přesazení, ne drátem.', danger: '', action: null, pick };
-  if (sh.elong) return { title: 'Svíčka je příliš měkká', detail: 'Drátuje se až vyzrálý výhon.', danger: '', action: null, pick };
+  if (sh.parent < 0) return { title: _t("Kmen u země"), detail: _t("Sklon celého stromu se mění při přesazení, ne drátem."), danger: '', action: null, pick };
+  if (sh.elong) return { title: _t("Svíčka je příliš měkká"), detail: _t("Drátuje se až vyzrálý výhon."), danger: '', action: null, pick };
   const spring = s.gdd >= P.flushGdd && s.gdd < P.budSetGdd;
   return {
-    title: 'Nadrátovat a ohnout', pick,
-    detail: `Chyťte větev a táhněte: místo, které držíte, jde přesně za kurzorem. Ohne se ${pl ? cm(pl.zone) : 'úsek'} před ním${fromPivot || ', od značky'}. Ctrl + klik položí bod ohybu jinam. Bezpečný ohyb do ${deg(pl ? pl.safe : bendLimit(s, sh, 1))}°, drát ø ${String(wireGauge(radiusOf(sh))).replace('.', ',')} mm.`,
-    danger: spring ? 'Strom je v růstu a kůra se snadno odlupuje – větve teď praskají dřív. Lepší je podzim až předjaří.' : '',
+    title: _t("Nadrátovat a ohnout"), pick,
+    detail: _tf("Chyťte větev a táhněte: místo, které držíte, jde přesně za kurzorem. Ohne se {0} před ním{1}. Ctrl + klik položí bod ohybu jinam. Bezpečný ohyb do {2}°, drát ø {3} mm.", pl ? cm(pl.zone) : _t("úsek"), fromPivot || _t(", od značky"), deg(pl ? pl.safe : bendLimit(s, sh, 1)), String(wireGauge(radiusOf(sh))).replace('.', DEC)),
+    danger: spring ? _t("Strom je v růstu a kůra se snadno odlupuje – větve teď praskají dřív. Lepší je podzim až předjaří.") : '',
     action: null,
   };
 }
@@ -233,7 +238,7 @@ function candleCuts(list: State['shoots'][number][], strongOnly = false) {
   const keep = candleKeep(tl.state.shoots.filter(isCandle));
   return list.map((x) => ({ shoot: x.id, t: keep(x, strongOnly) })).filter((c) => c.t > 0);
 }
-const nCandles = (n: number) => `${n} ${n === 1 ? 'svíčku' : n < 5 ? 'svíčky' : 'svíček'}`;
+const nCandles = (n: number) => `${n} ${n === 1 ? _t("svíčku") : n < 5 ? _t("svíčky") : _t("svíček")}`;
 function describeCandle(p: Pick): Described | null {
   const s = tl.state;
   const sh = s.shoots.find((x) => x.id === p.shoot);
@@ -243,19 +248,19 @@ function describeCandle(p: Pick): Described | null {
     const sub = new Set<number>([root.id]);
     for (const x of s.shoots) if (sub.has(x.parent)) sub.add(x.id);
     const cuts = candleCuts(s.shoots.filter((x) => sub.has(x.id) && isCandle(x)));
-    if (!cuts.length) return { title: 'Svíčky na větvi jsou slabé', detail: 'Žádnou není potřeba zaštipovat.', danger: '', action: null, pick: { type: 'shoot', shoot: sh.id, t: 0 }, own: true };
+    if (!cuts.length) return { title: _t("Svíčky na větvi jsou slabé"), detail: _t("Žádnou není potřeba zaštipovat."), danger: '', action: null, pick: { type: 'shoot', shoot: sh.id, t: 0 }, own: true };
     return {
-      title: 'Zaštípnout svíčky na celé větvi', own: true, pick: { type: 'shoot', shoot: sh.id, t: 0 },
-      detail: `Zaštípne ${nCandles(cuts.length)} podle síly: silné na třetinu, střední na polovinu, slabší o čtvrtinu, nejslabší nechá. Větví se nedotkne.`,
-      danger: '', action: { type: 'cutMany', cuts, label: `Zaštípnuty svíčky na větvi (${cuts.length})` },
+      title: _t("Zaštípnout svíčky na celé větvi"), own: true, pick: { type: 'shoot', shoot: sh.id, t: 0 },
+      detail: _tf("Zaštípne {0} podle síly: silné na třetinu, střední na polovinu, slabší o čtvrtinu, nejslabší nechá. Větví se nedotkne.", nCandles(cuts.length)),
+      danger: '', action: { type: 'cutMany', cuts, label: _tf("Zaštípnuty svíčky na větvi ({0})", cuts.length) },
     };
   }
   const t = Math.min(0.9, Math.max(0.15, Math.round(p.t * 20) / 20));
   const pct = Math.round((1 - t) * 100);
   return {
-    title: 'Zaštípnout svíčku', own: true, pick: { type: 'shoot', shoot: sh.id, t },
-    detail: `Odstraní ${pct} %. Zbytek doroste na ${cm(sh.targetLen * t)} místo ${cm(sh.targetLen)}; u zaštípnutí se v létě založí několik menších pupenů. Větve ani starší dřevo se nedotkne.`,
-    danger: '', action: { type: 'cut', shoot: sh.id, t, label: `Zaštípnuta svíčka o ${pct} %` },
+    title: _t("Zaštípnout svíčku"), own: true, pick: { type: 'shoot', shoot: sh.id, t },
+    detail: _tf("Odstraní {0} %. Zbytek doroste na {1} místo {2}; u zaštípnutí se v létě založí několik menších pupenů. Větve ani starší dřevo se nedotkne.", pct, cm(sh.targetLen * t), cm(sh.targetLen)),
+    danger: '', action: { type: 'cut', shoot: sh.id, t, label: _tf("Zaštípnuta svíčka o {0} %", pct) },
   };
 }
 
@@ -275,13 +280,13 @@ function describeLeaf(p: Pick): Described | null {
     if (l && sub.has(x.id)) { ids.push(x.id); n += l; }
   }
   if (!n) return null;
-  const again = leafReflush(s) ? ' Za pár týdnů vyraší z úžlabních pupenů znovu – menší listy a jemnější větvení.' : ' Letos už znovu nevyraší, nové listy přijdou až na jaře.';
-  const word = n === 1 ? 'list' : n < 5 ? 'listy' : 'listů';
+  const again = leafReflush(s) ? _t(" Za pár týdnů vyraší z úžlabních pupenů znovu – menší listy a jemnější větvení.") : _t(" Letos už znovu nevyraší, nové listy přijdou až na jaře.");
+  const word = n === 1 ? _t("list") : n < 5 ? _t("listy") : _t("listů");
   return {
-    title: ctrlHeld ? 'Odstranit listy z celé větve' : 'Odstranit listy z výhonu', own: !ctrlHeld,
-    detail: `${n} ${word}${ctrlHeld ? ` na ${ids.length} výhonech` : ''}. Světlo se dostane hlouběji do koruny.${again}`,
-    danger: n > all * 0.6 ? 'Je to většina listů stromu – odlistění ho letos znatelně oslabí.' : '',
-    action: { type: 'leaf', shoots: ids, keep: 0, label: ctrlHeld ? `Odlistěna větev (${n} ${word})` : `Odstraněny listy z výhonu (${n})` },
+    title: ctrlHeld ? _t("Odstranit listy z celé větve") : _t("Odstranit listy z výhonu"), own: !ctrlHeld,
+    detail: _tf("{0} {1}{2}. Světlo se dostane hlouběji do koruny.{3}", n, word, ctrlHeld ? _tf(" na {0} výhonech", ids.length) : '', again),
+    danger: n > all * 0.6 ? _t("Je to většina listů stromu – odlistění ho letos znatelně oslabí.") : '',
+    action: { type: 'leaf', shoots: ids, keep: 0, label: ctrlHeld ? _tf("Odlistěna větev ({0} {1})", n, word) : _tf("Odstraněny listy z výhonu ({0})", n) },
     pick: { type: 'shoot', shoot: root.id, t: 0 },
   };
 }
@@ -301,12 +306,12 @@ function describe(p: Pick): Described | null {
     const pb = p.bud;
     const b = sh.buds.find((x) => x.id === pb);
     if (!b) return null;
-    const kind = b.kind === 'terminal' ? 'terminální' : b.kind === 'back' ? 'zpětný' : 'boční';
+    const kind = b.kind === 'terminal' ? _t("terminální") : b.kind === 'back' ? _t("zpětný") : _t("boční");
     const last = sh.buds.length === 1 && !(sh.needleCount > 0 && sh.needleLive > 0.02);
     return {
-      title: `Vylomit ${kind} pupen`, detail: `Na jaře by z něj vyrostl výhon asi ${cm(b.len)}.`,
-      danger: last ? 'Poslední pupen na výhonu bez jehlic – výhon odumře.' : '',
-      action: { type: 'bud', shoot: sh.id, bud: b.id, label: `Vylomen ${kind} pupen` }, pick: p,
+      title: _tf("Vylomit {0} pupen", kind), detail: _tf("Na jaře by z něj vyrostl výhon asi {0}.", cm(b.len)),
+      danger: last ? _t("Poslední pupen na výhonu bez jehlic – výhon odumře.") : '',
+      action: { type: 'bud', shoot: sh.id, bud: b.id, label: _tf("Vylomen {0} pupen", kind) }, pick: p,
     };
   }
   let t = Math.round(p.t * 20) / 20;
@@ -318,12 +323,12 @@ function describe(p: Pick): Described | null {
   for (const c of s.shoots) {
     if ((c.parent === sh.id && c.attachT > t) || gone.has(c.parent)) { gone.add(c.id); sub++; }
   }
-  const plus = sub ? ` Odstraní se i ${sub} navazujících výhonů.` : '';
+  const plus = sub ? _tf(" Odstraní se i {0} navazujících výhonů.", sub) : '';
   const pick: Pick = { type: 'shoot', shoot: sh.id, t };
   if (t === 0) {
     return {
-      title: sh.dead ? 'Odstranit suchou větev' : sub ? 'Odstranit celou větev' : 'Odstranit celý výhon', detail: `Řez u báze.${plus}`,
-      danger: '', action: { type: 'cut', shoot: sh.id, t: 0, label: sh.dead ? 'Odstraněna suchá větev' : 'Odstraněna větev' }, pick,
+      title: sh.dead ? _t("Odstranit suchou větev") : sub ? _t("Odstranit celou větev") : _t("Odstranit celý výhon"), detail: _tf("Řez u báze.{0}", plus),
+      danger: '', action: { type: 'cut', shoot: sh.id, t: 0, label: sh.dead ? _t("Odstraněna suchá větev") : _t("Odstraněna větev") }, pick,
     };
   }
   const sp = speciesOf(s);
@@ -334,33 +339,33 @@ function describe(p: Pick): Described | null {
     const kidsL = s.shoots.some((c) => c.parent === sh.id && c.attachT <= t && !c.dead) || sh.buds.some((b) => b.t <= t);
     const inLeaf = s.gdd >= sp.flushGdd && doyOf(s.day) < 230;
     let dangerL = '';
-    if (!leavesLeft && !budsLeft && !kidsL) dangerL = 'Pod řezem nezůstane list ani živý pupen – tento úsek odumře.';
-    else if (sp.dieback > 0 && yearOf(s.day) > sh.bornYear) dangerL = inLeaf ? `${sp.name}: řezaná větvička může zaschnout až k větvení.` : `${sp.name} se má řezat jen v listu. Teď řezaná větvička nejspíš zaschne až k větvení.`;
-    else if (!leavesLeft && !kidsL && sp.epicormic < 0.5) dangerL = `${sp.name} obráží ze starého dřeva neochotně – nový výhon tu vyrůst nemusí.`;
-    const again = sp.reflush > 0 && inLeaf && s.gdd < 1150 ? ' Za pár týdnů z nejvyšších pupenů vyraší znovu.' : ' Nové výhony vyrostou z nejvyšších zbylých pupenů příští jaro.';
+    if (!leavesLeft && !budsLeft && !kidsL) dangerL = _t("Pod řezem nezůstane list ani živý pupen – tento úsek odumře.");
+    else if (sp.dieback > 0 && yearOf(s.day) > sh.bornYear) dangerL = inLeaf ? _tf("{0}: řezaná větvička může zaschnout až k větvení.", sp.name) : _tf("{0} se má řezat jen v listu. Teď řezaná větvička nejspíš zaschne až k větvení.", sp.name);
+    else if (!leavesLeft && !kidsL && sp.epicormic < 0.5) dangerL = _tf("{0} obráží ze starého dřeva neochotně – nový výhon tu vyrůst nemusí.", sp.name);
+    const again = sp.reflush > 0 && inLeaf && s.gdd < 1150 ? _t(" Za pár týdnů z nejvyšších pupenů vyraší znovu.") : _t(" Nové výhony vyrostou z nejvyšších zbylých pupenů příští jaro.");
     const young = sh.elong && sh.kind === 'shoot';
     return {
-      title: young ? 'Zaštípnout letorost' : sub ? 'Zkrátit větev' : 'Zkrátit výhon',
-      detail: `${young ? `Odstraní ${pctL} %. Zbytek doroste na ${cm(sh.targetLen * t)}.` : `Zůstane ${cm(sh.len * t)} z ${cm(sh.len)}.`}${plus}${leavesLeft || budsLeft ? again : ''}`,
+      title: young ? _t("Zaštípnout letorost") : sub ? _t("Zkrátit větev") : _t("Zkrátit výhon"),
+      detail: `${young ? _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t)) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft ? again : ''}`,
       danger: dangerL, pick,
-      action: { type: 'cut', shoot: sh.id, t, label: young ? `Zaštípnut letorost o ${pctL} %` : sub ? `Zkrácena větev o ${pctL} %` : `Zkrácen výhon o ${pctL} %` },
+      action: { type: 'cut', shoot: sh.id, t, label: young ? _tf("Zaštípnut letorost o {0} %", pctL) : sub ? _tf("Zkrácena větev o {0} %", pctL) : _tf("Zkrácen výhon o {0} %", pctL) },
     };
   }
   const bare = sh.kind === 'shoot' && !sh.split ? P.bareBase : 0;
   const needlesLeft = sh.kind !== 'hypocotyl' && sh.needleLive > 0.02 && Math.round((sh.needleCount * Math.max(0, t - bare)) / (1 - bare)) > 0;
   const kidsLeft = s.shoots.some((c) => c.parent === sh.id && c.attachT <= t && !c.dead) || sh.buds.some((b) => b.t <= t);
-  const danger = needlesLeft || kidsLeft ? '' : 'Pod řezem nezůstanou žádné jehlice – výhon odumře. Borovice z holého dřeva neobráží.';
+  const danger = needlesLeft || kidsLeft ? '' : _t("Pod řezem nezůstanou žádné jehlice – výhon odumře. Borovice z holého dřeva neobráží.");
   const pct = Math.round((1 - t) * 100);
   if (sh.elong && sh.kind === 'shoot') {
     return {
-      title: 'Zaštípnout svíčku', detail: `Odstraní ${pct} %. Zbytek doroste na ${cm(sh.targetLen * t)} místo ${cm(sh.targetLen)}; u řezu se v létě založí několik menších pupenů.${plus}`,
-      danger, action: { type: 'cut', shoot: sh.id, t, label: `Zaštípnuta svíčka o ${pct} %` }, pick,
+      title: _t("Zaštípnout svíčku"), detail: _tf("Odstraní {0} %. Zbytek doroste na {1} místo {2}; u řezu se v létě založí několik menších pupenů.{3}", pct, cm(sh.targetLen * t), cm(sh.targetLen), plus),
+      danger, action: { type: 'cut', shoot: sh.id, t, label: _tf("Zaštípnuta svíčka o {0} %", pct) }, pick,
     };
   }
-  const when = !needlesLeft ? '' : s.budSetYear < yearOf(s.day) ? ' Nové pupeny u řezu se založí ještě letos v létě.' : ' Nové pupeny u řezu se založí až příští léto.';
+  const when = !needlesLeft ? '' : s.budSetYear < yearOf(s.day) ? _t(" Nové pupeny u řezu se založí ještě letos v létě.") : _t(" Nové pupeny u řezu se založí až příští léto.");
   return {
-    title: sub ? 'Zkrátit větev' : 'Zkrátit výhon', detail: `Zůstane ${cm(sh.len * t)} z ${cm(sh.len)}.${plus}${when}`,
-    danger, action: { type: 'cut', shoot: sh.id, t, label: sub ? `Zkrácena větev o ${pct} %` : `Zkrácen výhon o ${pct} %` }, pick,
+    title: sub ? _t("Zkrátit větev") : _t("Zkrátit výhon"), detail: _tf("Zůstane {0} z {1}.{2}{3}", cm(sh.len * t), cm(sh.len), plus, when),
+    danger, action: { type: 'cut', shoot: sh.id, t, label: sub ? _tf("Zkrácena větev o {0} %", pct) : _tf("Zkrácen výhon o {0} %", pct) }, pick,
   };
 }
 
@@ -375,7 +380,7 @@ function buildTrack() {
   const span = tl.maxDay - tl.minDay;
   for (let y = 1; y <= MAX_YEARS - 2; y += y === 1 ? 4 : 5) {
     const el = document.createElement('span');
-    el.textContent = `${y}. rok`;
+    el.textContent = _tf("{0}. rok", y);
     el.style.left = `${(((y - 1) * YEAR + 180 - tl.minDay) / span) * 100}%`;
     years.appendChild(el);
   }
@@ -390,7 +395,7 @@ function refreshLog() {
   if (!tl.actions.length) {
     const li = document.createElement('li');
     li.className = 'empty';
-    li.textContent = 'Zatím bez zásahů. Najeďte myší na výhon nebo pupen a klikněte.';
+    li.textContent = _t("Zatím bez zásahů. Najeďte myší na výhon nebo pupen a klikněte.");
     log.appendChild(li);
   }
   for (const a of [...tl.actions].reverse()) {
@@ -429,21 +434,23 @@ function refresh() {
   const ready = wires.filter((x) => x.wire!.set >= 1).length;
   let hint = ph.hint;
   if (s.stage === 'growing') {
-    if (s.stress > 0.45) hint = 'Strom se vzpamatovává z přesazení – letos poroste slabě. Nestříhejte a nepřesazujte.';
-    else if (s.rules >= 9 && pst === 3) hint = `Strom chřadne: už ${Math.floor(s.bound ?? 0)} ${Math.floor(s.bound ?? 0) < 5 ? 'roky' : 'let'} strádá v přerostlé nádobě a odumírají mu větve. Substrát je vyčerpaný – přesaďte ho a zkraťte kořeny, jinak uhyne.`;
-    else if (s.rules >= 9 && pst === 2) hint = 'Kořeny přerostly nádobu a strom skoro neroste ani netloustne. Je nutné ho přesadit a zkrátit kořeny, nebo dát do větší nádoby. Po několika letech začne chřadnout.';
-    else if (s.rules < 9 && fill > 1.2) hint = 'Kořeny přerostly nádobu: voda neprotéká, strom slábne a bez přesazení se zakrácením kořenů bude chřadnout.';
-    else if (biting) hint = `Drát na ${biting} ${biting === 1 ? 'větvi' : 'větvích'} zarůstá do kůry. Sundejte ho nástrojem Drát.`;
-    else if (s.rules >= 9 ? pst === 1 : fill > P.rootBoundStart) hint = s.rules >= 9 ? 'Nádoba je plná kořenů a růst slábne. Naplánujte na předjaří přesazení se zkrácením kořenů, nebo větší nádobu.' : 'Nádoba je prokořeněná a růst začíná slábnout. Naplánujte přesazení na předjaří.';
-    else if (s.rules >= 10 && s.shoots.filter((x) => !x.dead && x.shadedYear === yearOf(s.day) && x.needleLive > 0 && x.needleLive < 1).length >= 4) hint = 'V koruně je místy tak husto, že vnitřní listy žloutnou a opadávají. Prosvětlete ji nástrojem Listy nebo řezem – zastíněné větvičky pak příští rok znovu olistí.';
-    else if (s.rules >= 12 && s.pot !== 'ground' && weedLoad(s) / Math.max(1, s.potCap) > 0.08) hint = `V nádobě roste plevel a bere kořenům ${Math.round((weedLoad(s) / s.potCap) * 100)} % místa. Vytrhejte ho pinzetou.`;
-    else if (ready) hint = `${ready} ${ready === 1 ? 'nadrátovaná větev už drží' : 'nadrátované větve už drží'} tvar – drát lze sundat.`;
+    if (s.stress > 0.45) hint = _t("Strom se vzpamatovává z přesazení – letos poroste slabě. Nestříhejte a nepřesazujte.");
+    else if (s.rules >= 9 && pst === 3) hint = Math.floor(s.bound ?? 0) < 5
+      ? _tf("Strom chřadne: už {0} roky strádá v přerostlé nádobě a odumírají mu větve. Substrát je vyčerpaný – přesaďte ho a zkraťte kořeny, jinak uhyne.", Math.floor(s.bound ?? 0))
+      : _tf("Strom chřadne: už {0} let strádá v přerostlé nádobě a odumírají mu větve. Substrát je vyčerpaný – přesaďte ho a zkraťte kořeny, jinak uhyne.", Math.floor(s.bound ?? 0));
+    else if (s.rules >= 9 && pst === 2) hint = _t("Kořeny přerostly nádobu a strom skoro neroste ani netloustne. Je nutné ho přesadit a zkrátit kořeny, nebo dát do větší nádoby. Po několika letech začne chřadnout.");
+    else if (s.rules < 9 && fill > 1.2) hint = _t("Kořeny přerostly nádobu: voda neprotéká, strom slábne a bez přesazení se zakrácením kořenů bude chřadnout.");
+    else if (biting) hint = _tf("Drát na {0} {1} zarůstá do kůry. Sundejte ho nástrojem Drát.", biting, biting === 1 ? _t("větvi") : _t("větvích"));
+    else if (s.rules >= 9 ? pst === 1 : fill > P.rootBoundStart) hint = s.rules >= 9 ? _t("Nádoba je plná kořenů a růst slábne. Naplánujte na předjaří přesazení se zkrácením kořenů, nebo větší nádobu.") : _t("Nádoba je prokořeněná a růst začíná slábnout. Naplánujte přesazení na předjaří.");
+    else if (s.rules >= 10 && s.shoots.filter((x) => !x.dead && x.shadedYear === yearOf(s.day) && x.needleLive > 0 && x.needleLive < 1).length >= 4) hint = _t("V koruně je místy tak husto, že vnitřní listy žloutnou a opadávají. Prosvětlete ji nástrojem Listy nebo řezem – zastíněné větvičky pak příští rok znovu olistí.");
+    else if (s.rules >= 12 && s.pot !== 'ground' && weedLoad(s) / Math.max(1, s.potCap) > 0.08) hint = _tf("V nádobě roste plevel a bere kořenům {0} % místa. Vytrhejte ho pinzetou.", Math.round((weedLoad(s) / s.potCap) * 100));
+    else if (ready) hint = _tf("{0} {1} tvar – drát lze sundat.", ready, ready === 1 ? _t("nadrátovaná větev už drží") : _t("nadrátované větve už drží"));
   }
-  $('hint').textContent = fut ? `Jste v minulosti: nový zásah přepíše ${fut} pozdějších zásahů v deníku.` : hint;
+  $('hint').textContent = fut ? _tf("Jste v minulosti: nový zásah přepíše {0} pozdějších zásahů v deníku.", fut) : hint;
   const sr = $('sRoots');
   const wPct = s.pot === 'ground' ? 0 : Math.round((weedLoad(s) / Math.max(1, s.potCap)) * 100);
-  sr.textContent = s.pot === 'ground' ? 'volná půda' : `${String(potById(s.potId).liters).replace('.', ',')} l · ${Math.round(fill * 100)} %${wPct ? ` (plevel ${wPct} %)` : ''}`;
-  sr.title = potById(s.potId).name + (wPct ? ` – z toho ${wPct} % zabírá plevel` : '');
+  sr.textContent = s.pot === 'ground' ? _t("volná půda") : `${String(potById(s.potId).liters).replace('.', DEC)} l · ${Math.round(fill * 100)} %${wPct ? _tf(" (plevel {0} %)", wPct) : ''}`;
+  sr.title = potById(s.potId).name + (wPct ? _tf(" – z toho {0} % zabírá plevel", wPct) : '');
   sr.className = s.rules >= 9 ? (pst >= 2 ? 'bad' : pst === 1 ? 'warn' : '') : fill > 1.2 ? 'bad' : '';
   {
     // výrazné upozornění, že je čas přesadit (pravidla v9); kliknutím se otevře přesazení
@@ -452,26 +459,26 @@ function refresh() {
     al.hidden = !show;
     if (show) {
       al.className = pst === 3 ? 'danger' : '';
-      const head = pst === 3 ? 'Strom chřadne – přesaďte ho a zkraťte kořeny' : 'Je nutné přesadit a zkrátit kořeny';
-      const sub2 = pst === 3 ? 'Odumírají mu větve; bez přesazení uhyne.' : `Kořeny zabírají ${Math.round(fill * 100)} % nádoby, strom skoro neroste.`;
+      const head = pst === 3 ? _t("Strom chřadne – přesaďte ho a zkraťte kořeny") : _t("Je nutné přesadit a zkrátit kořeny");
+      const sub2 = pst === 3 ? _t("Odumírají mu větve; bez přesazení uhyne.") : _tf("Kořeny zabírají {0} % nádoby, strom skoro neroste.", Math.round(fill * 100));
       al.innerHTML = '';
       al.append(`⚠ ${head}`);
       const sm = document.createElement('small'); sm.textContent = sub2; al.appendChild(sm);
     }
   }
   const sw = $('sWires');
-  sw.textContent = wires.length ? `${wires.length}${biting ? ` · ${biting} zarůstá` : ''}` : '–';
+  sw.textContent = wires.length ? `${wires.length}${biting ? _tf(" · {0} zarůstá", biting) : ''}` : '–';
   sw.className = biting ? 'bad' : '';
   $('season').style.setProperty('--season', `var(--${ph.season})`);
   $('sHeight').textContent = s.stage === 'seed' ? '–' : cm(st.height);
-  $('sDia').textContent = s.stage === 'seed' ? '–' : `${(st.baseDiameter * 10).toFixed(1).replace('.', ',')} mm`;
+  $('sDia').textContent = s.stage === 'seed' ? '–' : `${(st.baseDiameter * 10).toFixed(1).replace('.', DEC)} mm`;
   $('sShoots').textContent = String(st.shoots);
   $('sBuds').textContent = String(st.buds);
-  $('sNeedles').textContent = st.needles.toLocaleString('cs-CZ');
+  $('sNeedles').textContent = st.needles.toLocaleString(LOCALE);
   $('sNeedlesLabel').textContent = speciesOf(s).foliageWord[0];
   $('spName').textContent = speciesOf(s).name;
-  $('spLatin').textContent = `${speciesOf(s).latin} · ze semínka`;
-  $('sGdd').textContent = `${Math.round(s.gdd)} d.d.`;
+  $('spLatin').textContent = _tf("{0} · ze semínka", speciesOf(s).latin);
+  $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
   slider.value = String(s.day);
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
   if (repotOpen) updateRepot();
@@ -482,7 +489,7 @@ function refresh() {
     $('budOpts').hidden = tool !== 'bud' || s.rules < 12;
     const wb = $<HTMLButtonElement>('weedAll');
     wb.disabled = !nW;
-    wb.textContent = nW ? `Odplevelit (${nW} ${nW === 1 ? 'rostlina' : nW < 5 ? 'rostliny' : 'rostlin'})` : 'Odplevelit';
+    wb.textContent = nW ? _tf("Odplevelit ({0} {1})", nW, nW === 1 ? _t("rostlina") : nW < 5 ? _t("rostliny") : _t("rostlin")) : _t("Odplevelit");
   }
   {
     // nástroj Listy je jen pro olistěné druhy a pravidla v10; u borovice je na jeho místě nástroj Svíčky
@@ -490,8 +497,8 @@ function refresh() {
     const leafOk = pine || (speciesOf(s).kind === 'leafy' && s.rules >= 10);
     const lb = $<HTMLButtonElement>('tool-leaf');
     lb.disabled = !leafOk;
-    lb.textContent = pine ? 'Svíčky' : 'Listy';
-    lb.title = pine ? 'Zaštipování svíček: zkracuje jen letošní rostoucí výhony, větví se nedotkne' : leafOk ? 'Prosvětlování: odstraňuje listy, dřevo ani pupeny se nedotkne' : 'Odstraňování listů je až v pravidlech v10';
+    lb.textContent = pine ? _t("Svíčky") : _t("Listy");
+    lb.title = pine ? _t("Zaštipování svíček: zkracuje jen letošní rostoucí výhony, větví se nedotkne") : leafOk ? _t("Prosvětlování: odstraňuje listy, dřevo ani pupeny se nedotkne") : _t("Odstraňování listů je až v pravidlech v10");
     if (!leafOk && tool === 'leaf') { tool = 'cut'; for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool)); $('cutOpts').hidden = false; }
     $('leafOpts').hidden = tool !== 'leaf' || pine;
     $('candleOpts').hidden = tool !== 'leaf' || !pine;
@@ -501,8 +508,8 @@ function refresh() {
       $<HTMLButtonElement>('candleAll').disabled = !candleCuts(cs).length;
       $<HTMLButtonElement>('candleStrong').disabled = !strong;
       $('candleHint').textContent = cs.length
-        ? `Na stromě ${cs.length === 1 ? 'roste 1 svíčka' : cs.length < 5 ? `rostou ${cs.length} svíčky` : `roste ${cs.length} svíček`}. Klik: zaštípne svíčku v místě pod kurzorem, větví se nedotkne. Ctrl + klik: svíčky na celé větvi.`
-        : 'Teď žádné svíčky nerostou – rostou v dubnu až červnu (posuňte čas na jaro). Klik: zaštípne svíčku pod kurzorem; Ctrl + klik: svíčky na celé větvi.';
+        ? _tf("Na stromě {0}. Klik: zaštípne svíčku v místě pod kurzorem, větví se nedotkne. Ctrl + klik: svíčky na celé větvi.", cs.length === 1 ? _t("roste 1 svíčka") : cs.length < 5 ? _tf("rostou {0} svíčky", cs.length) : _tf("roste {0} svíček", cs.length))
+        : _t("Teď žádné svíčky nerostou – rostou v dubnu až červnu (posuňte čas na jaro). Klik: zaštípne svíčku pod kurzorem; Ctrl + klik: svíčky na celé větvi.");
     }
     const any = leafOk && !pine && s.shoots.some((x) => leavesOn(x) > 0);
     $<HTMLButtonElement>('leafInner').disabled = !any; $<HTMLButtonElement>('leafHalf').disabled = !any;
@@ -513,13 +520,13 @@ function refresh() {
     const nb = s.shoots.filter((x) => x.wire && x.scar).length;
     const bb = $<HTMLButtonElement>('unwireBiting');
     bb.disabled = nb === 0;
-    bb.textContent = nb ? `Sundat zarůstající dráty (${nb})` : 'Sundat zarůstající dráty';
+    bb.textContent = nb ? _tf("Sundat zarůstající dráty ({0})", nb) : _t("Sundat zarůstající dráty");
   }
   $('play').textContent = playing ? '❚❚' : '▶';
-  $('play').setAttribute('aria-label', playing ? 'Pozastavit čas' : 'Spustit čas');
+  $('play').setAttribute('aria-label', playing ? _t("Pozastavit čas") : _t("Spustit čas"));
   const banner = $('banner');
   if (s.stage === 'dead') banner.hidden = false; else if (!flashTimer) banner.hidden = true;
-  if (s.stage === 'dead') banner.textContent = 'Strom odumřel. Vraťte poslední zásah nebo se posuňte v čase zpět.';
+  if (s.stage === 'dead') banner.textContent = _t("Strom odumřel. Vraťte poslední zásah nebo se posuňte v čase zpět.");
   const key = `${tl.actions.length}:${tl.actions.filter((a) => a.day > s.day).length}`;
   if (key !== lastLogKey) { lastLogKey = key; refreshLog(); }
   // bod ohybu platí jen pro živý výhon, který ve stromě pořád je (po vrácení zásahu nebo posunu v čase nemusí)
@@ -541,7 +548,7 @@ function setHover(d: Described | null, x = 0, y = 0, touch = false) {
   if (d.danger) { const e = document.createElement('em'); e.textContent = d.danger; tip.appendChild(e); }
   if (touch && d.action) {
     const btn = document.createElement('button');
-    btn.className = 'primary'; btn.textContent = 'Provést';
+    btn.className = 'primary'; btn.textContent = _t("Provést");
     btn.onclick = () => { if (pending) doAction(pending); };
     tip.appendChild(btn);
   }
@@ -666,7 +673,7 @@ function solveBend(pl: BendPlan, T: Vec3): { axis: Vec3; angle: number } {
 let bend: (BendPlan & { axis: Vec3; angle: number; depth: number; cx: number; cy: number }) | null = null;
 function syncArc() {
   const z = arcZ();
-  $('wArcV').textContent = z >= 1 ? 'od kloubu až k ruce' : `${Math.round(z * 100)} % délky před rukou`;
+  $('wArcV').textContent = z >= 1 ? _t("od kloubu až k ruce") : _tf("{0} % délky před rukou", Math.round(z * 100));
 }
 $<HTMLInputElement>('wArc').oninput = syncArc;
 syncArc();
@@ -713,7 +720,7 @@ canvas.addEventListener('pointermove', (e) => {
       lineEl.style.left = `${cutLine.cx0}px`; lineEl.style.top = `${cutLine.cy0}px`;
       lineEl.style.width = `${Math.hypot(lx, ly)}px`; lineEl.style.transform = `rotate(${Math.atan2(ly, lx)}rad)`;
       tip.hidden = false; tip.className = '';
-      tip.textContent = cutLine.cuts.length ? `Řez podle linie: ${cutLine.cuts.length} ${cutLine.cuts.length === 1 ? 'větev' : cutLine.cuts.length < 5 ? 'větve' : 'větví'}. Pusťte tlačítko pro řez.` : 'Řez podle linie: táhněte přes větve.';
+      tip.textContent = cutLine.cuts.length ? _tf("Řez podle linie: {0} {1}. Pusťte tlačítko pro řez.", cutLine.cuts.length, cutLine.cuts.length === 1 ? _t("větev") : cutLine.cuts.length < 5 ? _t("větve") : _t("větví")) : _t("Řez podle linie: táhněte přes větve.");
       tip.style.left = `${Math.min(window.innerWidth - 270, e.clientX + 16)}px`; tip.style.top = `${Math.max(8, e.clientY - 44)}px`;
       return;
     }
@@ -728,20 +735,20 @@ canvas.addEventListener('pointermove', (e) => {
         const tgt = bend.base.shoots.find((x) => x.id === bend!.tid)!;
         const risk = breakRisk(bend.base, tgt, bend.angle, bend.z, bend.axis);
         const extra = bendStress(bend.base, tgt, bend.axis, bend.angle, bend.z);
-        const more = Math.abs(extra - bend.angle) > 0.02 ? `, z toho nově ${deg(extra)}°` : '';
+        const more = Math.abs(extra - bend.angle) > 0.02 ? _tf(", z toho nově {0}°", deg(extra)) : '';
         const tmp = structuredClone(bend.base);
         bendShoot(tmp, bend.tid, bend.axis, bend.angle, bend.z);
         // živý náhled: strom se překreslí ohnutý, takže větev jde opravdu pod kurzorem (u obřích stromů jen kostra)
         view.holdCamera = true;
         if (tmp.shoots.length <= 5000) view.setState(tmp);
         view.previewState(tmp, bend.tid, risk > 0);
-        const radius = bend.angle > 0.01 ? ` · poloměr ${cm(bend.zone / bend.angle)}` : '';
-        const dep = Math.abs(bend.depth) > 0.3 ? ` · ${bend.depth > 0 ? 'od sebe' : 'k sobě'} ${cm(Math.abs(bend.depth))}` : '';
+        const radius = bend.angle > 0.01 ? _tf(" · poloměr {0}", cm(bend.zone / bend.angle)) : '';
+        const dep = Math.abs(bend.depth) > 0.3 ? ` · ${bend.depth > 0 ? _t("od sebe") : _t("k sobě")} ${cm(Math.abs(bend.depth))}` : '';
         tip.hidden = false;
         tip.className = risk > 0 ? 'danger' : '';
         tip.textContent = risk > 0
-          ? `Ohyb ${deg(bend.angle)}°${more}${radius}${dep} · riziko prasknutí ${Math.round(risk * 100)} % (bezpečně do ${deg(bend.safe)}°)`
-          : `Ohyb ${deg(bend.angle)}°${more}${radius}${dep} · bezpečně do ${deg(bend.safe)}°${more ? ' navíc' : ''}`;
+          ? _tf("Ohyb {0}°{1}{2}{3} · riziko prasknutí {4} % (bezpečně do {5}°)", deg(bend.angle), more, radius, dep, Math.round(risk * 100), deg(bend.safe))
+          : _tf("Ohyb {0}°{1}{2}{3} · bezpečně do {4}°{5}", deg(bend.angle), more, radius, dep, deg(bend.safe), more ? _t(" navíc") : '');
         // údaj stranou pod kurzorem, aby nezakrýval ohýbanou větev
         tip.style.left = `${Math.min(window.innerWidth - 270, e.clientX + 34)}px`;
         tip.style.top = `${Math.min(window.innerHeight - 60, e.clientY + 30)}px`;
@@ -761,7 +768,7 @@ canvas.addEventListener('pointermove', (e) => {
       setHover(null);
       canvas.style.cursor = 'pointer';
       tip.hidden = false; tip.className = '';
-      tip.textContent = onTool === 'cut' ? 'Nůžky – zaštipování, řez a vylamování pupenů' : 'Drát – tažením za větev ji ohnete';
+      tip.textContent = onTool === 'cut' ? _t("Nůžky – zaštipování, řez a vylamování pupenů") : _t("Drát – tažením za větev ji ohnete");
       tip.style.left = `${Math.min(window.innerWidth - 270, e.clientX + 16)}px`; tip.style.top = `${e.clientY - 40}px`;
       return;
     }
@@ -777,8 +784,8 @@ canvas.addEventListener('pointermove', (e) => {
         const pct = Math.max(1, Math.round(WEEDS[w.kind].load * w.size * 100));
         tip.hidden = false; tip.className = '';
         tip.innerHTML = '';
-        const b = document.createElement('b'); b.textContent = `Vytrhnout plevel – ${WEEDS[w.kind].name.toLowerCase()}`;
-        const sp = document.createElement('span'); sp.textContent = `Zabírá kořenům asi ${pct} % nádoby; po vytržení se místo uvolní.`;
+        const b = document.createElement('b'); b.textContent = _tf("Vytrhnout plevel – {0}", WEEDS[w.kind].name.toLowerCase());
+        const sp = document.createElement('span'); sp.textContent = _tf("Zabírá kořenům asi {0} % nádoby; po vytržení se místo uvolní.", pct);
         tip.append(b, sp);
         tip.style.left = `${Math.min(window.innerWidth - 270, e.clientX + 16)}px`; tip.style.top = `${Math.max(8, e.clientY - 44)}px`;
         return;
@@ -787,7 +794,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (!p && tool === 'bud' && view.pickMoss(e.offsetX, e.offsetY)) {
       setHover(null);
       tip.hidden = false; tip.className = '';
-      tip.innerHTML = '<b>Odstranit mech</b><span>Sloupne mech z celé misky. Znovu naroste za 1–2 roky.</span>';
+      tip.innerHTML = _t("<b>Odstranit mech</b><span>Sloupne mech z celé misky. Znovu naroste za 1–2 roky.</span>");
       tip.style.left = `${Math.min(window.innerWidth - 270, e.clientX + 16)}px`; tip.style.top = `${Math.max(8, e.clientY - 44)}px`;
       return;
     }
@@ -804,7 +811,7 @@ const up = (e: PointerEvent) => {
     cutLine = null; lineEl.hidden = true; tip.hidden = true; view.highlight(null);
     if (!wasTap && cl.cuts.length) {
       const nCut = cl.cuts.length;
-      tl.act({ type: 'cutMany', cuts: cl.cuts, label: `Řez podle linie (${nCut} ${nCut === 1 ? 'větev' : nCut < 5 ? 'větve' : 'větví'})` });
+      tl.act({ type: 'cutMany', cuts: cl.cuts, label: _tf("Řez podle linie ({0} {1})", nCut, nCut === 1 ? _t("větev") : nCut < 5 ? _t("větve") : _t("větví")) });
       lastLogKey = ''; persist(); refresh();
     }
     return;
@@ -821,11 +828,11 @@ const up = (e: PointerEvent) => {
       tl.act({ type: 'wire', shoot: b.id, at: b.at || undefined, to: b.to || undefined, axis: b.axis, angle: b.angle, z: b.z });
       setPivot(null);
       const broke = tl.state.shoots.find((x) => x.id === (b.at ? newId : b.id))?.dead;
-      tl.actions[tl.actions.length - 1].label = broke ? `Větev při ohybu o ${deg(b.angle)}° praskla` : `Nadrátováno, ohyb o ${deg(b.angle)}° na ${cm(b.zone)}`;
+      tl.actions[tl.actions.length - 1].label = broke ? _tf("Větev při ohybu o {0}° praskla", deg(b.angle)) : _tf("Nadrátováno, ohyb o {0}° na {1}", deg(b.angle), cm(b.zone));
       lastLogKey = '';
       persist();
       refresh();
-      if (broke) flash('Větev praskla a odumře. Zásah můžete vrátit.');
+      if (broke) flash(_t("Větev praskla a odumře. Zásah můžete vrátit."));
     }
     return;
   }
@@ -846,14 +853,14 @@ const up = (e: PointerEvent) => {
   if (wid !== null) {
     const w = (tl.state.weeds ?? []).find((x) => x.id === wid);
     if (w) {
-      tl.act({ type: 'weed', id: w.id, label: `Vytržen plevel (${WEEDS[w.kind].name.toLowerCase()})` });
+      tl.act({ type: 'weed', id: w.id, label: _tf("Vytržen plevel ({0})", WEEDS[w.kind].name.toLowerCase()) });
       view.highlightWeed(null);
       tip.hidden = true; lastLogKey = ''; persist(); refresh();
       return;
     }
   }
   if (!p && tool === 'bud' && view.pickMoss(e.offsetX, e.offsetY)) {
-    tl.act({ type: 'moss', label: 'Odstraněn mech' });
+    tl.act({ type: 'moss', label: _t("Odstraněn mech") });
     tip.hidden = true; lastLogKey = ''; persist(); refresh();
     return;
   }
@@ -973,7 +980,7 @@ function applyUiScale() {
 
 keyHints = createKeyHints($('keys'), (t) => {
   if (repotOpen || !$('chooser').hidden || !$('shelf').hidden || !$('expo').hidden) return false;
-  if (t === 'leaf' && $<HTMLButtonElement>('tool-leaf').disabled) { flash('Odstraňování listů je až v pravidlech v10.'); return false; }
+  if (t === 'leaf' && $<HTMLButtonElement>('tool-leaf').disabled) { flash(_t("Odstraňování listů je až v pravidlech v10.")); return false; }
   setTool(t);
   return true;
 }, { avoid: $('left'), watch: [$('left'), $('bottom'), $('ui')] });
@@ -989,7 +996,7 @@ for (const el of [$('tool-wire'), $('sWires'), $('sWires').previousElementSiblin
 $('unwireBiting').onclick = () => {
   const cnt = tl.state.shoots.filter((x) => x.wire && x.scar).length;
   if (!cnt) return;
-  tl.act({ type: 'unwireAll', only: 'biting', label: `Sundány zarůstající dráty (${cnt})` });
+  tl.act({ type: 'unwireAll', only: 'biting', label: _tf("Sundány zarůstající dráty ({0})", cnt) });
   lastLogKey = '';
   persist();
   refresh();
@@ -1001,41 +1008,41 @@ function leafAct(ids: number[], keep: number, label: string) {
 }
 $('leafHalf').onclick = () => {
   const ids = tl.state.shoots.filter((x) => leavesOn(x) > 1).map((x) => x.id);
-  if (!ids.length) { flash('Strom teď nemá listy, které by šlo probrat.'); return; }
-  leafAct(ids, 0.5, `Částečná defoliace: ob list (${ids.length} výhonů)`);
+  if (!ids.length) { flash(_t("Strom teď nemá listy, které by šlo probrat.")); return; }
+  leafAct(ids, 0.5, _tf("Částečná defoliace: ob list ({0} výhonů)", ids.length));
 };
 $('leafInner').onclick = () => {
   // světlo u listů se spočítá teď; odlistí se výhony, na které ho dopadá nejméně
   const s = tl.state;
   computeLeafLight(s, computeFrames(s));
   const ids = s.shoots.filter((x) => leavesOn(x) > 0 && (x.leafLight ?? 1) < 0.2).map((x) => x.id);
-  if (!ids.length) { flash('Koruna je dost vzdušná – dovnitř se světlo dostane i tak.'); return; }
-  leafAct(ids, 0, `Prosvětlen vnitřek koruny (${ids.length} výhonů)`);
+  if (!ids.length) { flash(_t("Koruna je dost vzdušná – dovnitř se světlo dostane i tak.")); return; }
+  leafAct(ids, 0, _tf("Prosvětlen vnitřek koruny ({0} výhonů)", ids.length));
 };
 $('candleAll').onclick = () => {
   const cuts = candleCuts(tl.state.shoots.filter(isCandle));
   if (!cuts.length) return;
-  tl.act({ type: 'cutMany', cuts, label: `Zaštípnuty svíčky podle síly (${cuts.length})` });
+  tl.act({ type: 'cutMany', cuts, label: _tf("Zaštípnuty svíčky podle síly ({0})", cuts.length) });
   lastLogKey = ''; persist(); refresh();
 };
 $('candleStrong').onclick = () => {
   const cuts = candleCuts(tl.state.shoots.filter(isCandle), true);
   if (!cuts.length) return;
-  tl.act({ type: 'cutMany', cuts, label: `Zaštípnuty silné svíčky (${cuts.length})` });
+  tl.act({ type: 'cutMany', cuts, label: _tf("Zaštípnuty silné svíčky ({0})", cuts.length) });
   lastLogKey = ''; persist(); refresh();
 };
 $('weedAll').onclick = () => {
   const n = (tl.state.weeds ?? []).length;
   if (!n) return;
   const before = Math.round(rootFill(tl.state) * 100);
-  tl.act({ type: 'weed', label: `Odplevelení (${n} ${n === 1 ? 'rostlina' : n < 5 ? 'rostliny' : 'rostlin'})` });
-  flash(`Odplevelení: kořeny teď zabírají ${Math.round(rootFill(tl.state) * 100)} % nádoby místo ${before} %.`);
+  tl.act({ type: 'weed', label: _tf("Odplevelení ({0} {1})", n, n === 1 ? _t("rostlina") : n < 5 ? _t("rostliny") : _t("rostlin")) });
+  flash(_tf("Odplevelení: kořeny teď zabírají {0} % nádoby místo {1} %.", Math.round(rootFill(tl.state) * 100), before));
   lastLogKey = ''; persist(); refresh();
 };
 $('cleanDead').onclick = () => {
   const cnt = deadwood(tl.state).size;
   if (!cnt) return;
-  tl.act({ type: 'cleanDead', label: `Odstraněny suché větve (${cnt})` });
+  tl.act({ type: 'cleanDead', label: _tf("Odstraněny suché větve ({0})", cnt) });
   lastLogKey = '';
   persist();
   refresh();
@@ -1043,7 +1050,7 @@ $('cleanDead').onclick = () => {
 $('unwireAll').onclick = () => {
   const cnt = tl.state.shoots.filter((x) => x.wire).length;
   if (!cnt) return;
-  tl.act({ type: 'unwireAll', label: `Sundány všechny dráty (${cnt})` });
+  tl.act({ type: 'unwireAll', label: _tf("Sundány všechny dráty ({0})", cnt) });
   lastLogKey = '';
   persist();
   refresh();
@@ -1057,33 +1064,33 @@ function loadShelf(): Kept[] {
 function saveShelf(list: Kept[]): boolean {
   try { localStorage.setItem(SHELF, JSON.stringify(list)); return true; } catch { return false; }
 }
-function syncShelfBtn() { const n = loadShelf().length; $('shelfBtn').textContent = n ? `Moje sbírka (${n})` : 'Moje sbírka'; }
+function syncShelfBtn() { const n = loadShelf().length; $('shelfBtn').textContent = n ? _tf("Moje sbírka ({0})", n) : _t("Moje sbírka"); }
 
 $('keep').onclick = async () => {
   const s = tl.state;
-  if (s.stage === 'seed') { flash('Semínko ještě nevyklíčilo – do sbírky přidejte až strom.'); return; }
+  if (s.stage === 'seed') { flash(_t("Semínko ještě nevyklíčilo – do sbírky přidejte až strom.")); return; }
   if (online?.user()) {
     // přihlášený hráč: strom se uloží do účtu (náhled jako WebP)
     const btn = $<HTMLButtonElement>('keep');
     btn.disabled = true;
     try {
       const thumb = markThumb(await shrinkThumb(view.capture()));
-      await online.saveTree({ name: `${speciesOf(s).name} · ${yearOf(s.day) + 1}. rok`, species: tl.species, seed: tl.seed, rules: tl.rules, day: s.day, actions: tl.actions.filter((a) => a.day <= s.day), thumb, height: stats(s).height });
-      flash('Strom je uložený ve vašem účtu. Ve sbírce ho můžete i vystavit.');
+      await online.saveTree({ name: _tf("{0} · {1}. rok", speciesOf(s).name, yearOf(s.day) + 1), species: tl.species, seed: tl.seed, rules: tl.rules, day: s.day, actions: tl.actions.filter((a) => a.day <= s.day), thumb, height: stats(s).height });
+      flash(_t("Strom je uložený ve vašem účtu. Ve sbírce ho můžete i vystavit."));
       onlineUi.refreshStats();
-    } catch (e) { flash(`Do účtu se strom neuložil: ${czError(e)}`); }
+    } catch (e) { flash(_tf("Do účtu se strom neuložil: {0}", czError(e))); }
     btn.disabled = false;
     return;
   }
   const list = loadShelf();
   const st = stats(s);
   list.push({
-    id: `${Date.now()}`, name: `${speciesOf(s).name} · ${yearOf(s.day) + 1}. rok`, seed: tl.seed, rules: tl.rules, species: tl.species,
+    id: `${Date.now()}`, name: _tf("{0} · {1}. rok", speciesOf(s).name, yearOf(s.day) + 1), seed: tl.seed, rules: tl.rules, species: tl.species,
     actions: tl.actions.filter((a) => a.day <= s.day), day: s.day, thumb: markThumb(view.capture()), height: st.height, savedAt: new Date().toISOString(),
   });
-  if (!saveShelf(list)) { flash('Sbírku se nepodařilo uložit – úložiště prohlížeče je plné nebo nedostupné.'); return; }
+  if (!saveShelf(list)) { flash(_t("Sbírku se nepodařilo uložit – úložiště prohlížeče je plné nebo nedostupné.")); return; }
   syncShelfBtn();
-  flash('Strom je ve sbírce. Dál můžete pokračovat v pěstování.');
+  flash(_t("Strom je ve sbírce. Dál můžete pokračovat v pěstování."));
 };
 
 /** Vzorová sbírka: stromy vypěstované skriptem scripts/gardener.ts stejnými zásahy, jaké má hráč. */
@@ -1186,36 +1193,36 @@ function fitStand(kept: HTMLElement) {
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!$('shelf').hidden && benchItems.length) layoutBench(benchItems, false); }).observe($('shelf'));
 
 function renderSamples() {
-  $('shelfTitle').textContent = 'Vzorová sbírka';
+  $('shelfTitle').textContent = _t("Vzorová sbírka");
   onlineUi.renderUserCards();
   $('shelfEmpty').hidden = true;
-  $('shelfCount').textContent = 'stromy vypěstované ve hře, od semínka';
+  $('shelfCount').textContent = _t("stromy vypěstované ve hře, od semínka");
   const items: BenchItem[] = [];
   for (const k of SAMPLES) {
     const el = document.createElement('div');
     el.className = 'kept';
     const img = document.createElement('img');
-    img.src = THUMBS[k.id] || ''; img.alt = `${k.name} – ${k.style}`;
+    img.src = THUMBS[k.id] || ''; img.alt = `${_t(k.name)} – ${_t(k.style)}`;
     const card = document.createElement('div');
     card.className = 'card';
     const title = document.createElement('b');
-    title.className = 'title'; title.textContent = `${k.name} · ${k.style}`;
+    title.className = 'title'; title.textContent = `${_t(k.name)} · ${_t(k.style)}`;
     const about = document.createElement('p');
-    about.textContent = k.about;
+    about.textContent = _t(k.about);
     const info = document.createElement('small');
-    info.textContent = `${yearOf(k.day) + 1}. rok · ${cm(k.height)} · kmen ${k.trunk} mm · ${k.actions.length} zásahů`;
+    info.textContent = _tf("{0}. rok · {1} · kmen {2} mm · {3} zásahů", yearOf(k.day) + 1, cm(k.height), k.trunk, k.actions.length);
     const row = document.createElement('div');
     row.className = 'row';
     const open = document.createElement('button');
-    open.textContent = 'Prohlédnout';
+    open.textContent = _t("Prohlédnout");
     let armed = 0;
     open.onclick = () => {
-      if (Date.now() - armed > 10000) { armed = Date.now(); open.textContent = 'Nahradit rozpracovaný strom?'; return; }
+      if (Date.now() - armed > 10000) { armed = Date.now(); open.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
       start({ seed: k.seed, actions: k.actions, day: k.day, rules: k.rules });
       buildTrack(); persist();
       $('shelf').hidden = true;
-      flash('Strom je načtený i s deníkem – posuvníkem času si projdete, jak vznikal.');
+      flash(_t("Strom je načtený i s deníkem – posuvníkem času si projdete, jak vznikal."));
     };
     row.append(open);
     card.append(title, about, info, row);
@@ -1230,14 +1237,14 @@ $('samplesBtn').onclick = () => { playing = false; renderSamples(); $('shelf').h
 interface ShelfEntry { key: string; name: string; thumb: string | null; species: string; seed: number; rules: number; day: number; actions: Action[]; height: number; cloud?: CloudTree }
 let shelfToken = 0;
 async function renderShelf() {
-  $('shelfTitle').textContent = 'Moje sbírka';
+  $('shelfTitle').textContent = _t("Moje sbírka");
   onlineUi.renderUserCards(); // počet stromů v prohlížeči se mohl změnit (tlačítka pro nahrání / přenos)
   const token = ++shelfToken;
   const user = online?.user() ?? null;
   let entries: ShelfEntry[];
   const scores = new Map<string, { votes: number; avg: number | null }>();
   if (user) {
-    $('shelfCount').textContent = 'načítám z účtu…';
+    $('shelfCount').textContent = _t("načítám z účtu…");
     try {
       const list = await online!.myTrees();
       if (list.some((t) => t.exhibitedAt)) for (const e of await online!.exhibition()) scores.set(e.id, { votes: e.votes, avg: e.avg });
@@ -1246,16 +1253,16 @@ async function renderShelf() {
       if (token !== shelfToken) return;
       $('shelfCount').textContent = '';
       $('shelfEmpty').hidden = false;
-      $('shelfEmpty').textContent = `Sbírku z účtu se nepodařilo načíst: ${czError(e)}`;
+      $('shelfEmpty').textContent = _tf("Sbírku z účtu se nepodařilo načíst: {0}", czError(e));
       layoutBench([]);
       return;
     }
   } else entries = loadShelf().map((k) => ({ key: k.id, name: k.name, thumb: k.thumb, species: k.species ?? 'pine', seed: k.seed, rules: k.rules ?? 1, day: k.day, actions: k.actions, height: k.height }));
   if (token !== shelfToken) return;
   $('shelfEmpty').hidden = entries.length > 0;
-  $('shelfEmpty').textContent = user ? 'Ve vašem účtu zatím nejsou žádné stromy. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.' : 'Sbírka je zatím prázdná. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.';
+  $('shelfEmpty').textContent = user ? _t("Ve vašem účtu zatím nejsou žádné stromy. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.") : _t("Sbírka je zatím prázdná. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.");
   const n = entries.length;
-  $('shelfCount').textContent = n ? `${n} ${n === 1 ? 'strom' : n < 5 ? 'stromy' : 'stromů'}${user ? ' v účtu' : ' v prohlížeči'}` : '';
+  $('shelfCount').textContent = n ? `${n} ${n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů")}${user ? _t(" v účtu") : _t(" v prohlížeči")}` : '';
   const items: BenchItem[] = [];
   for (const k of entries) {
     const el = document.createElement('div');
@@ -1266,22 +1273,22 @@ async function renderShelf() {
     const card = document.createElement('div');
     card.className = 'card';
     const name = document.createElement('input');
-    name.value = k.name; name.id = `kept-${k.key}`; name.setAttribute('aria-label', 'Název stromu'); name.maxLength = 60;
+    name.value = k.name; name.id = `kept-${k.key}`; name.setAttribute('aria-label', _t("Název stromu")); name.maxLength = 60;
     name.onchange = async () => {
       const v = name.value.trim() || k.name;
-      if (k.cloud) { try { await online!.renameTree(k.key, v); } catch (e) { flash(`Název se neuložil: ${czError(e)}`); } }
+      if (k.cloud) { try { await online!.renameTree(k.key, v); } catch (e) { flash(_tf("Název se neuložil: {0}", czError(e))); } }
       else { const l = loadShelf(); const x = l.find((y) => y.id === k.key); if (x) { x.name = v; saveShelf(l); } }
     };
     const info = document.createElement('small');
     const na = k.actions.length;
-    info.textContent = `${fmtDate(k.day)} · ${cm(k.height)} · ${na} ${na === 1 ? 'zásah' : na >= 2 && na <= 4 ? 'zásahy' : 'zásahů'} · pravidla v${k.rules}`;
+    info.textContent = _tf("{0} · {1} · {2} {3} · pravidla v{4}", fmtDate(k.day), cm(k.height), na, na === 1 ? _t("zásah") : na >= 2 && na <= 4 ? _t("zásahy") : _t("zásahů"), k.rules);
     const row = document.createElement('div');
     row.className = 'row';
     const open = document.createElement('button');
-    open.textContent = 'Pokračovat';
+    open.textContent = _t("Pokračovat");
     let armedOpen = 0;
     open.onclick = () => {
-      if (Date.now() - armedOpen > 10000) { armedOpen = Date.now(); open.textContent = 'Nahradit rozpracovaný strom?'; return; }
+      if (Date.now() - armedOpen > 10000) { armedOpen = Date.now(); open.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
       start({ seed: k.seed, actions: k.actions, day: k.day, rules: k.rules, species: k.species });
       buildTrack(); persist();
@@ -1294,27 +1301,27 @@ async function renderShelf() {
       if (t.exhibitedAt) {
         const badge = document.createElement('span');
         badge.className = 'badge';
-        badge.textContent = sc && sc.votes ? `Na výstavě · ${String(sc.avg ?? 0).replace('.', ',')} ★ (${sc.votes})` : 'Na výstavě';
+        badge.textContent = sc && sc.votes ? _tf("Na výstavě · {0} ★ ({1})", String(sc.avg ?? 0).replace('.', DEC), sc.votes) : _t("Na výstavě");
         el.appendChild(badge);
       }
       const ex = document.createElement('button');
-      ex.textContent = t.exhibitedAt ? 'Stáhnout z výstavy' : 'Vystavit';
-      ex.title = t.exhibitedAt ? 'Strom zmizí z výstavy; získané hvězdičky vám zůstanou' : 'Pošle strom na výstavu, kde ho ostatní hráči ohodnotí';
+      ex.textContent = t.exhibitedAt ? _t("Stáhnout z výstavy") : _t("Vystavit");
+      ex.title = t.exhibitedAt ? _t("Strom zmizí z výstavy; získané hvězdičky vám zůstanou") : _t("Pošle strom na výstavu, kde ho ostatní hráči ohodnotí");
       ex.onclick = async () => {
         ex.disabled = true;
         try {
           await online!.setExhibited(t.id, !t.exhibitedAt);
-          flash(t.exhibitedAt ? 'Strom je stažený z výstavy.' : 'Strom je na výstavě. Ostatní hráči ho teď mohou hodnotit.');
+          flash(t.exhibitedAt ? _t("Strom je stažený z výstavy.") : _t("Strom je na výstavě. Ostatní hráči ho teď mohou hodnotit."));
           onlineUi.refreshStats(); renderShelf();
         } catch (e) { flash(czError(e)); ex.disabled = false; }
       };
       row.append(ex);
     }
     const del = document.createElement('button');
-    del.textContent = 'Odebrat';
+    del.textContent = _t("Odebrat");
     let armedDel = 0;
     del.onclick = async () => {
-      if (Date.now() - armedDel > 10000) { armedDel = Date.now(); del.textContent = k.cloud?.exhibitedAt ? 'Odebrat i z výstavy?' : 'Opravdu odebrat?'; return; }
+      if (Date.now() - armedDel > 10000) { armedDel = Date.now(); del.textContent = k.cloud?.exhibitedAt ? _t("Odebrat i z výstavy?") : _t("Opravdu odebrat?"); return; }
       if (k.cloud) { try { await online!.deleteTree(k.key); onlineUi.refreshStats(); } catch (e) { flash(czError(e)); return; } }
       else saveShelf(loadShelf().filter((y) => y.id !== k.key));
       syncShelfBtn(); renderShelf();
@@ -1350,7 +1357,7 @@ async function upgradeThumbs(entries: ShelfEntry[], items: BenchItem[], token: n
   for (const { e, it } of todo) {
     await new Promise((r) => setTimeout(r, 40));
     if (token !== shelfToken || $('shelf').hidden) return;
-    $('shelfCount').dataset.note = `překresluji náhledy ${++done}/${todo.length}`;
+    $('shelfCount').dataset.note = _tf("překresluji náhledy {0}/{1}", ++done, todo.length);
     let url: string;
     try { url = renderThumb(e); } catch { continue; }
     if (e.cloud) {
@@ -1392,8 +1399,8 @@ const onlineUi = initOnline(online, {
     return n;
   },
   userChanged: (u) => {
-    $('keep').title = u ? 'Uloží strom do vašeho účtu' : 'Uloží strom do sbírky v tomto prohlížeči';
-    if (!$('shelf').hidden && $('shelfTitle').textContent === 'Moje sbírka') renderShelf();
+    $('keep').title = u ? _t("Uloží strom do vašeho účtu") : _t("Uloží strom do sbírky v tomto prohlížeči");
+    if (!$('shelf').hidden && $('shelfTitle').textContent === _t("Moje sbírka")) renderShelf();
   },
   pause: () => { playing = false; },
   openTransfer: (mode) => openTransfer(mode),
@@ -1402,6 +1409,55 @@ const onlineUi = initOnline(online, {
   renderThumb,
 });
 $('expoBtn').hidden = !online;
+
+// ---- jazyky: vlajky na úvodní stránce a v Nastavení (změna jazyka stránku načte znovu)
+const FLAGS: Record<Lang, string> = {
+  cs: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#d7141a"/><path d="M0 0 15 10 0 20z" fill="#11457e"/></svg>',
+  en: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="ukS"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="ukT"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#ukS)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#ukT)" stroke="#C8102E" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+  de: '<svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></svg>',
+};
+for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
+  for (const l of LANGS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'langBtn'; b.lang = l.id;
+    b.innerHTML = FLAGS[l.id];
+    const nm = document.createElement('span'); nm.textContent = l.name; // názvy jazyků v jejich vlastním jazyce
+    b.appendChild(nm);
+    b.setAttribute('aria-pressed', String(l.id === LANG));
+    b.onclick = () => { if (l.id === LANG) return; persist(); setLang(l.id); };
+    box.appendChild(b);
+  }
+}
+// úvodní stránka: jen na bonsaier.com (ne ve hře vložené jinam, např. na claude.ai) a jen do prvního „Hrát“ v návštěvě
+{
+  const land = $('landing');
+  let show = false;
+  try {
+    const q = new URLSearchParams(location.search);
+    show = q.has('landing') || (window.self === window.top && /(^|\.)bonsaier\.com$/.test(location.hostname) && sessionStorage.getItem('bonsai-played') !== '1');
+  } catch { show = false; }
+  if (show) {
+    land.hidden = false;
+    playing = false;
+    const img = $<HTMLImageElement>('landImg');
+    img.src = THUMBS.moyogi || Object.values(THUMBS)[0] || '';
+    img.alt = 'Bonsai';
+    fitStand(img.parentElement!);
+    const go = () => {
+      try { sessionStorage.setItem('bonsai-played', '1'); } catch { /* bez úložiště */ }
+      land.classList.add('out');
+      setTimeout(() => { land.hidden = true; }, 360);
+    };
+    $('landPlay').onclick = go;
+    // dokud je úvodní stránka otevřená, klávesy hry (mezerník = čas, 1–4 = nástroje) nefungují; Enter / mezerník = Hrát
+    window.addEventListener('keydown', (e) => {
+      if (land.hidden || e.key === 'Tab') return;
+      if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement && e.target.classList.contains('langBtn'))) { e.preventDefault(); go(); }
+      e.stopImmediatePropagation();
+    }, true);
+    $('landPlay').focus();
+  }
+}
 
 // ---- přenos sbírky kódem: stránka bez serveru (např. hra na claude.ai) → účet na webu. Kód nese jen záznamy stromů
 // (semínko, zásahy, pravidla, druh) – náhledy se při importu vyfotí znovu, takže je kód malý (gzip + base64).
@@ -1437,15 +1493,15 @@ async function decodeShelf(code: string): Promise<TreeRecord[]> {
   const c = code.trim();
   let json: string;
   if (c.startsWith(XFER_GZ)) {
-    if (typeof DecompressionStream === 'undefined') throw new Error('Tento prohlížeč neumí rozbalit kód – zkuste novější prohlížeč.');
+    if (typeof DecompressionStream === 'undefined') throw new Error(_t("Tento prohlížeč neumí rozbalit kód – zkuste novější prohlížeč."));
     try { json = new TextDecoder().decode(await pipe(fromB64(c.slice(XFER_GZ.length)), new DecompressionStream('gzip'))); }
-    catch { throw new Error('Kód je neúplný nebo poškozený – zkopírujte ho znovu celý.'); }
+    catch { throw new Error(_t("Kód je neúplný nebo poškozený – zkopírujte ho znovu celý.")); }
   } else json = c.startsWith(XFER_RAW) ? c.slice(XFER_RAW.length) : c;
   let data: { trees?: unknown };
-  try { data = JSON.parse(json) as { trees?: unknown }; } catch { throw new Error('To není kód sbírky – zkopírujte ho celý, od „BONSAI-SBIRKA“ až do konce.'); }
-  if (!data || !Array.isArray(data.trees)) throw new Error('To není kód sbírky.');
+  try { data = JSON.parse(json) as { trees?: unknown }; } catch { throw new Error(_t("To není kód sbírky – zkopírujte ho celý, od „BONSAI-SBIRKA“ až do konce.")); }
+  if (!data || !Array.isArray(data.trees)) throw new Error(_t("To není kód sbírky."));
   const list = data.trees.map(validRecord).filter((t): t is TreeRecord => !!t);
-  if (!list.length) throw new Error('V kódu nejsou žádné stromy.');
+  if (!list.length) throw new Error(_t("V kódu nejsou žádné stromy."));
   return list.slice(0, 200);
 }
 let xferMode: 'export' | 'import' = 'export';
@@ -1459,15 +1515,15 @@ async function openTransfer(mode: 'export' | 'import') {
   area.readOnly = mode === 'export';
   $('xferDlg').hidden = false;
   if (mode === 'export') {
-    $('xferTitle').textContent = 'Přenést sbírku na web';
-    area.value = 'Připravuji…';
+    $('xferTitle').textContent = _t("Přenést sbírku na web");
+    area.value = _t("Připravuji…");
     const { code, n } = await encodeShelf();
     area.value = code;
-    $('xferText').textContent = `Kód obsahuje ${n} ${n === 1 ? 'strom' : n < 5 ? 'stromy' : 'stromů'} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.`;
+    $('xferText').textContent = _tf("Kód obsahuje {0} {1} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.", n, n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů"));
     area.focus(); area.select();
   } else {
-    $('xferTitle').textContent = 'Importovat sbírku do účtu';
-    $('xferText').textContent = 'Vložte kód sbírky (vytvořený tlačítkem „Přenést sbírku na web“) a potvrďte. Stromy se uloží do vašeho účtu; stromy, které už v účtu jsou, se přeskočí.';
+    $('xferTitle').textContent = _t("Importovat sbírku do účtu");
+    $('xferText').textContent = _t("Vložte kód sbírky (vytvořený tlačítkem „Přenést sbírku na web“) a potvrďte. Stromy se uloží do vašeho účtu; stromy, které už v účtu jsou, se přeskočí.");
     area.value = ''; area.placeholder = 'BONSAI-SBIRKA-1:…'; area.focus();
   }
 }
@@ -1478,12 +1534,12 @@ $('xferCopy').onclick = async () => {
   area.focus(); area.select();
   let ok = false;
   try { await navigator.clipboard.writeText(area.value); ok = true; } catch { try { ok = document.execCommand('copy'); } catch { ok = false; } }
-  msg.textContent = ok ? 'Zkopírováno. Teď ho vložte na bonsaier.com (Sbírka → Importovat sbírku z kódu).' : 'Kód je označený – zkopírujte ho klávesami Ctrl+C (na Macu ⌘C).';
+  msg.textContent = ok ? _t("Zkopírováno. Teď ho vložte na bonsaier.com (Sbírka → Importovat sbírku z kódu).") : _t("Kód je označený – zkopírujte ho klávesami Ctrl+C (na Macu ⌘C).");
 };
 $('xferImport').onclick = async () => {
   const btn = $<HTMLButtonElement>('xferImport'), msg = $('xferMsg');
   msg.className = 'hint';
-  if (!online?.user()) { msg.textContent = 'Nejdřív se přihlaste – stromy se ukládají do účtu.'; msg.className = 'hint bad'; return; }
+  if (!online?.user()) { msg.textContent = _t("Nejdřív se přihlaste – stromy se ukládají do účtu."); msg.className = 'hint bad'; return; }
   btn.disabled = true;
   try {
     const list = await decodeShelf($<HTMLTextAreaElement>('xferCode').value);
@@ -1493,20 +1549,20 @@ $('xferImport').onclick = async () => {
     let done = 0, skipped = 0;
     for (const t of list) {
       if (known.has(key(t))) { skipped++; continue; }
-      msg.textContent = `Ukládám ${done + skipped + 1}/${list.length}: ${t.name}…`;
+      msg.textContent = _tf("Ukládám {0}/{1}: {2}…", done + skipped + 1, list.length, t.name);
       await new Promise((r) => setTimeout(r, 30));
       let thumb: string | null = null;
       try { thumb = markThumb(await shrinkThumb(renderThumb(t))); } catch { thumb = null; }
       await online.saveTree({ ...t, thumb });
       known.add(key(t)); done++;
     }
-    const nT = (k: number) => `${k} ${k === 1 ? 'strom' : k >= 2 && k <= 4 ? 'stromy' : 'stromů'}`;
+    const nT = (k: number) => `${k} ${k === 1 ? _t("strom") : k >= 2 && k <= 4 ? _t("stromy") : _t("stromů")}`;
     msg.textContent = done
-      ? `Hotovo: do účtu ${done === 1 ? 'uložen' : done <= 4 ? 'uloženy' : 'uloženo'} ${nT(done)}${skipped ? ` (${nT(skipped)} už v účtu ${skipped === 1 ? 'byl' : skipped <= 4 ? 'byly' : 'bylo'})` : ''}.`
-      : `Nic nového – ${skipped === 1 ? 'tento strom už v účtu je' : skipped === 2 ? 'oba stromy už v účtu jsou' : skipped <= 4 ? `všechny ${nT(skipped)} už v účtu jsou` : `všech ${nT(skipped)} už v účtu je`}.`;
+      ? _tf("Hotovo: do účtu {0} {1}{2}.", done === 1 ? _t("uložen") : done <= 4 ? _t("uloženy") : _t("uloženo"), nT(done), skipped ? (skipped === 1 ? _tf(" ({0} už v účtu byl)", nT(skipped)) : skipped <= 4 ? _tf(" ({0} už v účtu byly)", nT(skipped)) : _tf(" ({0} už v účtu bylo)", nT(skipped))) : '')
+      : _tf("Nic nového – {0}.", skipped === 1 ? _t("tento strom už v účtu je") : skipped === 2 ? _t("oba stromy už v účtu jsou") : skipped <= 4 ? _tf("všechny {0} už v účtu jsou", nT(skipped)) : _tf("všech {0} už v účtu je", nT(skipped)));
     onlineUi.refreshStats();
-    if (!$('shelf').hidden && $('shelfTitle').textContent === 'Moje sbírka') renderShelf();
-  } catch (e) { msg.textContent = `Import se nepovedl: ${czError(e)}`; msg.className = 'hint bad'; }
+    if (!$('shelf').hidden && $('shelfTitle').textContent === _t("Moje sbírka")) renderShelf();
+  } catch (e) { msg.textContent = _tf("Import se nepovedl: {0}", czError(e)); msg.className = 'hint bad'; }
   btn.disabled = false;
 };
 void xferMode;
@@ -1516,14 +1572,14 @@ online?.probe().then((ok) => {
   online = null;
   onlineUi.disable();
   $('expoBtn').hidden = true;
-  if (!$('shelf').hidden && $('shelfTitle').textContent === 'Moje sbírka') renderShelf();
+  if (!$('shelf').hidden && $('shelfTitle').textContent === _t("Moje sbírka")) renderShelf();
 });
 $('expoBtn').onclick = () => { playing = false; onlineUi.openExpo(); refresh(); };
 if (online?.kind === 'demo' && online._seed) {
   // ukázka bez serveru: vzorové stromy jako vystavené stromy ukázkových hráčů, s několika hodnoceními
-  online._seed(SAMPLES.map((k, i) => ({ username: ['Ukázka-Jana', 'Ukázka-Petr', 'Ukázka-Eva'][i % 3], name: `${k.style}`, species: 'pine', seed: k.seed, rules: k.rules, day: k.day, actions: k.actions, thumb: THUMBS[k.id] ? markThumb(THUMBS[k.id]) : null, height: k.height })),
+  online._seed(SAMPLES.map((k, i) => ({ username: [_t("Ukázka-Jana"), _t("Ukázka-Petr"), _t("Ukázka-Eva")][i % 3], name: _t(k.style), species: 'pine', seed: k.seed, rules: k.rules, day: k.day, actions: k.actions, thumb: THUMBS[k.id] ? markThumb(THUMBS[k.id]) : null, height: k.height })),
     [[8, 9, 7, 10], [6, 7], [9, 9, 8], [5, 7, 6, 8, 7], []]);
-  flash('Ukázkový režim online části: účty a výstava běží jen v paměti této stránky.');
+  flash(_t("Ukázkový režim online části: účty a výstava běží jen v paměti této stránky."));
 }
 // přepínač verze pravidel: strom se přepočítá od semínka podle zvolených pravidel (zásahy zůstávají)
 $<HTMLSelectElement>('rules').onchange = () => {
@@ -1531,7 +1587,7 @@ $<HTMLSelectElement>('rules').onchange = () => {
   lastLogKey = '';
   start({ seed: tl.seed, actions: tl.actions, day: tl.day, rules, species: tl.species });
   buildTrack(); persist();
-  flash(`Strom přepočítán podle pravidel v${rules}. Zásahy, které v nich nenajdou svůj cíl, se neprovedou.`);
+  flash(_tf("Strom přepočítán podle pravidel v{0}. Zásahy, které v nich nenajdou svůj cíl, se neprovedou.", rules));
 };
 $('shelfClose').onclick = () => { $('shelf').hidden = true; };
 syncShelfBtn();
@@ -1613,11 +1669,11 @@ let rPot = 't05';
 let rHover: string | null = null, rGlazeHover: string | null = null, rMossHover: string | null = null;
 let rGlazeV = '', rMossV: 'none' | 'keep' | 'full' = 'none';
 const rLast: Record<PotType, string> = { ground: 'ground', training: 't5', bonsai: 'b15' };
-const fmtNum = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+const fmtNum = (x: number) => String(Math.round(x * 10) / 10).replace('.', DEC);
 const fmtL = (l: number) => `${fmtNum(l)} l`;
 const potDims = (p: PotSpec) => (p.shape === 'round' ? `⌀ ${fmtNum(p.a)} × ${fmtNum(p.h)} cm` : `${fmtNum(p.a)} × ${fmtNum(p.b)} × ${fmtNum(p.h)} cm`);
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
-const nShapes = (n: number) => `${n} ${n === 1 ? 'tvar' : n < 5 ? 'tvary' : 'tvarů'}`;
+const nShapes = (n: number) => `${n} ${n === 1 ? _t("tvar") : n < 5 ? _t("tvary") : _t("tvarů")}`;
 /** Misky v nabídce s daným objemem (a zvolená starší miska, pokud do mřížky objemů nepatří). */
 function shapesAt(L: number): PotSpec[] {
   const cur = potById(rPot);
@@ -1630,11 +1686,11 @@ function potForVolume(L: number): PotSpec {
   const cur = potById(rPot);
   return (cur.family ? potOf(cur.family, L) : undefined) ?? shapesAt(L)[0];
 }
-const pkTrain = createPicker($('rTrain'), 'Velikost nádoby', (v) => { if (!repotOpen) return; rHover = v; updateRepot(); }, (v) => { rPot = rLast.training = v; syncRepot(); });
-const pkVol = createPicker($('rVol'), 'Objem misky', (v) => { if (!repotOpen) return; rHover = v === null ? null : potForVolume(Number(v)).id; updateRepot(); }, (v) => { rPot = rLast.bonsai = potForVolume(Number(v)).id; syncRepot(); });
-const pkShape = createPicker($('rShape'), 'Tvar misky', (v) => { if (!repotOpen) return; rHover = v; updateRepot(); }, (v) => { rPot = rLast.bonsai = v; syncRepot(); });
-const pkGlaze = createPicker($('rGlaze'), 'Barva misky', (v) => { if (!repotOpen) return; rGlazeHover = v; updateRepot(); }, (v) => { rGlazeV = v; updateRepot(); });
-const pkMoss = createPicker($('rMoss'), 'Mech', (v) => { if (!repotOpen) return; rMossHover = v; updateRepot(); }, (v) => { rMossV = v as typeof rMossV; updateRepot(); });
+const pkTrain = createPicker($('rTrain'), _t("Velikost nádoby"), (v) => { if (!repotOpen) return; rHover = v; updateRepot(); }, (v) => { rPot = rLast.training = v; syncRepot(); });
+const pkVol = createPicker($('rVol'), _t("Objem misky"), (v) => { if (!repotOpen) return; rHover = v === null ? null : potForVolume(Number(v)).id; updateRepot(); }, (v) => { rPot = rLast.bonsai = potForVolume(Number(v)).id; syncRepot(); });
+const pkShape = createPicker($('rShape'), _t("Tvar misky"), (v) => { if (!repotOpen) return; rHover = v; updateRepot(); }, (v) => { rPot = rLast.bonsai = v; syncRepot(); });
+const pkGlaze = createPicker($('rGlaze'), _t("Barva misky"), (v) => { if (!repotOpen) return; rGlazeHover = v; updateRepot(); }, (v) => { rGlazeV = v; updateRepot(); });
+const pkMoss = createPicker($('rMoss'), _t("Mech"), (v) => { if (!repotOpen) return; rMossHover = v; updateRepot(); }, (v) => { rMossV = v as typeof rMossV; updateRepot(); });
 for (const b of $('rKind').querySelectorAll<HTMLButtonElement>('button')) {
   const kind = b.dataset.kind as PotType;
   b.onclick = () => { rHover = null; rPot = rLast[kind]; syncRepot(); };
@@ -1654,16 +1710,16 @@ function syncRepot() {
     const vols = [...new Set([...POT_VOLUMES, cur.liters])].sort((a, b) => a - b);
     pkVol.set(vols.map((L) => {
       const n = shapesAt(L).length, same = cur.family ? potOf(cur.family, L) : undefined;
-      return { value: String(L), label: fmtL(L), sub: same ? `${nShapes(n)} · tento tvar ${potDims(same)}` : `${nShapes(n)}, tento tvar ne` };
+      return { value: String(L), label: fmtL(L), sub: same ? _tf("{0} · tento tvar {1}", nShapes(n), potDims(same)) : _tf("{0}, tento tvar ne", nShapes(n)) };
     }), String(cur.liters));
     pkShape.set(shapesAt(cur.liters).map((p) => ({ value: p.id, label: familyOf(p.family)?.name ?? p.name, sub: potDims(p), swatch: hex(p.color) })), cur.id);
   }
   pkGlaze.set(GLAZES.map((g) => ({ value: g.id, label: g.name, swatch: hex(g.id ? g.color : cur.color) })), rGlazeV);
   pkGlaze.disabled = cur.type !== 'bonsai';
   pkMoss.set([
-    { value: 'none', label: 'Bez mechu', sub: 'naroste sám za 1–2 roky' },
-    { value: 'keep', label: 'Vrátit původní mech' },
-    { value: 'full', label: 'Položit mech po celé misce' },
+    { value: 'none', label: _t("Bez mechu"), sub: _t("naroste sám za 1–2 roky") },
+    { value: 'keep', label: _t("Vrátit původní mech") },
+    { value: 'full', label: _t("Položit mech po celé misce") },
   ], rMossV);
   pkMoss.disabled = cur.type === 'ground';
   updateRepot();
@@ -1679,43 +1735,43 @@ function updateRepot() {
   $('rDims').textContent = spec.type === 'bonsai' ? potDims(spec) : '';
   $('rPruneV').textContent = `${Math.round(v.prune * 100)} %`;
   $('rYawV').textContent = `${v.yaw}°`;
-  $('rSideV').textContent = v.side ? `${Math.abs(v.side)}° ${v.side < 0 ? 'vlevo' : 'vpravo'}` : '0°';
+  $('rSideV').textContent = v.side ? `${Math.abs(v.side)}° ${v.side < 0 ? _t("vlevo") : _t("vpravo")}` : '0°';
   $('rSpreadV').textContent = `${Math.round(v.spread * 100)} %`;
-  $('rFwdV').textContent = v.fwd ? `${Math.abs(v.fwd)}° ${v.fwd < 0 ? 'dozadu' : 'dopředu'}` : '0°';
+  $('rFwdV').textContent = v.fwd ? `${Math.abs(v.fwd)}° ${v.fwd < 0 ? _t("dozadu") : _t("dopředu")}` : '0°';
   view.previewRotation(v.yaw, v.fwd, -v.side);
   view.previewRoots(v.spread, [v.offX, v.offZ]);
   view.previewSoil({ mound: spec.type === 'ground' ? 0 : v.mound, glaze: v.glaze, moss: spec.type === 'ground' || v.moss === 'none' ? 0 : v.moss === 'full' ? 1 : mossCover(s) });
-  $('rMoundV').textContent = v.mound ? `${Math.round(v.mound * 100)} %` : 'rovný';
+  $('rMoundV').textContent = v.mound ? `${Math.round(v.mound * 100)} %` : _t("rovný");
   rIn('rMound').disabled = spec.type === 'ground';
-  const offTxt = (x: number, neg: string, pos: string) => (x ? `${Math.round(Math.abs(x) * 100)} % ${x < 0 ? neg : pos}` : 'střed');
-  $('rOffXV').textContent = offTxt(v.offX, 'vlevo', 'vpravo');
-  $('rOffZV').textContent = offTxt(v.offZ, 'dozadu', 'dopředu');
+  const offTxt = (x: number, neg: string, pos: string) => (x ? `${Math.round(Math.abs(x) * 100)} % ${x < 0 ? neg : pos}` : _t("střed"));
+  $('rOffXV').textContent = offTxt(v.offX, _t("vlevo"), _t("vpravo"));
+  $('rOffZV').textContent = offTxt(v.offZ, _t("dozadu"), _t("dopředu"));
   const info = $('rInfo');
   info.innerHTML = '';
   const line = (t: string, bad = false) => { const e = document.createElement(bad ? 'b' : 'span'); e.textContent = t + ' '; if (bad) e.className = 'bad'; info.appendChild(e); };
-  if (s.stage === 'seed') { line('Semínko zatím nevyklíčilo – nádobu lze zvolit bez rizika.'); $<HTMLButtonElement>('rOk').disabled = false; return; }
+  if (s.stage === 'seed') { line(_t("Semínko zatím nevyklíčilo – nádobu lze zvolit bez rizika.")); $<HTMLButtonElement>('rOk').disabled = false; return; }
   const season = repotSeason(s);
   const total = s.stress + repotStress(s, v.prune);
   const after = spec.type === 'ground' ? 0 : (s.roots * (1 - v.prune)) / potCapFor(potId);
-  if (spec.type === 'ground') line('Ve volné půdě kořeny nic neomezuje – strom sílí nejrychleji, ale roste do výšky a jehlice má dlouhé.');
+  if (spec.type === 'ground') line(_t("Ve volné půdě kořeny nic neomezuje – strom sílí nejrychleji, ale roste do výšky a jehlice má dlouhé."));
   else {
     const wp = Math.round((weedLoad(s) / Math.max(1, s.potCap)) * 100);
-    line(`Kořeny teď zaplňují nádobu z ${Math.round(rootFill(s) * 100)} %${wp ? ` (z toho plevel ${wp} % – v čerstvém substrátu nebude)` : ''}, v nové (${String(spec.liters).replace('.', ',')} l) zaplní ${Math.round(after * 100)} %.`);
+    line(_tf("Kořeny teď zaplňují nádobu z {0} %{1}, v nové ({2} l) zaplní {3} %.", Math.round(rootFill(s) * 100), wp ? _tf(" (z toho plevel {0} % – v čerstvém substrátu nebude)", wp) : '', String(spec.liters).replace('.', DEC), Math.round(after * 100)));
     if (s.rules >= 9) {
       const ailing = potStatus(s) >= 2;
-      if (after >= 1.2) line(ailing ? 'To nestačí: kořeny se do nádoby nevejdou a strom bude strádat dál. Zakraťte je víc nebo zvolte větší nádobu.' : 'Kořeny se do této nádoby nevejdou – zakraťte je víc nebo zvolte větší.', true);
-      else if (after >= 1) line(ailing ? 'Chřadnutí se zastaví, ale nádoba bude hned plná a strom poroste pomalu. Lepší je zkrátit kořeny víc nebo zvolit větší nádobu.' : 'Nádoba bude hned plná a růst pomalý – zakraťte kořeny víc nebo zvolte větší.', true);
-      else if (after > 0.7) line(ailing ? 'Strom se vzpamatuje, ale nádoba bude brzy zase plná.' : 'Nádoba bude brzy plná – počítejte s dalším přesazením za rok až dva.');
-      else if (ailing) line('Kořeny se do nádoby pohodlně vejdou – strom se vzpamatuje a znovu poroste.');
-    } else if (after > 1.2) line('Kořeny se do této nádoby nevejdou – zakraťte je víc nebo zvolte větší.', true);
-    else if (after > P.rootBoundStart) line('Nádoba bude hned těsná – zakraťte kořeny víc nebo zvolte větší.', true);
+      if (after >= 1.2) line(ailing ? _t("To nestačí: kořeny se do nádoby nevejdou a strom bude strádat dál. Zakraťte je víc nebo zvolte větší nádobu.") : _t("Kořeny se do této nádoby nevejdou – zakraťte je víc nebo zvolte větší."), true);
+      else if (after >= 1) line(ailing ? _t("Chřadnutí se zastaví, ale nádoba bude hned plná a strom poroste pomalu. Lepší je zkrátit kořeny víc nebo zvolit větší nádobu.") : _t("Nádoba bude hned plná a růst pomalý – zakraťte kořeny víc nebo zvolte větší."), true);
+      else if (after > 0.7) line(ailing ? _t("Strom se vzpamatuje, ale nádoba bude brzy zase plná.") : _t("Nádoba bude brzy plná – počítejte s dalším přesazením za rok až dva."));
+      else if (ailing) line(_t("Kořeny se do nádoby pohodlně vejdou – strom se vzpamatuje a znovu poroste."));
+    } else if (after > 1.2) line(_t("Kořeny se do této nádoby nevejdou – zakraťte je víc nebo zvolte větší."), true);
+    else if (after > P.rootBoundStart) line(_t("Nádoba bude hned těsná – zakraťte kořeny víc nebo zvolte větší."), true);
   }
-  line(`Termín: ${season.name}.`, season.k > 1.5);
-  if (total >= 1) line('Takový zásah strom nepřežije.', true);
-  else if (total > 0.7) line('Stres vysoký: příští rok skoro neporoste.', true);
-  else if (total > 0.4) line('Stres střední: růst příští rok znatelně zeslábne.');
-  else line('Stres nízký.');
-  if (v.prune > 0.5 && speciesOf(s).kind === 'pine') line('Borovice žije s houbami na kořenech (mykorhiza). Část kořenového balu má vždy zůstat netknutá.');
+  line(_tf("Termín: {0}.", season.name), season.k > 1.5);
+  if (total >= 1) line(_t("Takový zásah strom nepřežije."), true);
+  else if (total > 0.7) line(_t("Stres vysoký: příští rok skoro neporoste."), true);
+  else if (total > 0.4) line(_t("Stres střední: růst příští rok znatelně zeslábne."));
+  else line(_t("Stres nízký."));
+  if (v.prune > 0.5 && speciesOf(s).kind === 'pine') line(_t("Borovice žije s houbami na kořenech (mykorhiza). Část kořenového balu má vždy zůstat netknutá."));
 }
 
 function closeRepot() {
@@ -1770,14 +1826,14 @@ $('rOk').onclick = () => {
   const v = rVals();
   const spec = potById(rPot);
   const parts = [spec.name.toLowerCase()];
-  if (v.prune) parts.push(`kořeny −${Math.round(v.prune * 100)} %`);
-  if (v.yaw) parts.push(`otočení ${v.yaw}°`);
-  if (v.side || v.fwd) parts.push(`náklon ${Math.round(Math.hypot(v.side, v.fwd))}°`);
-  if (v.spread) parts.push('kořeny rozprostřeny');
-  if (v.offX || v.offZ) parts.push('mimo střed nádoby');
-  if (v.mound && spec.type !== 'ground') parts.push('substrát navršen');
-  if (v.moss !== 'none' && spec.type !== 'ground') parts.push(v.moss === 'full' ? 'položen mech' : 'mech vrácen');
-  tl.act({ type: 'repot', pot: spec.type, potId: spec.id, prune: v.prune, yaw: v.yaw, tiltX: v.fwd, tiltZ: -v.side, spread: v.spread, offX: v.offX, offZ: v.offZ, mound: spec.type === 'ground' ? 0 : v.mound, glaze: v.glaze, moss: v.moss, label: `Přesazeno: ${parts.join(', ')}` });
+  if (v.prune) parts.push(_tf("kořeny −{0} %", Math.round(v.prune * 100)));
+  if (v.yaw) parts.push(_tf("otočení {0}°", v.yaw));
+  if (v.side || v.fwd) parts.push(_tf("náklon {0}°", Math.round(Math.hypot(v.side, v.fwd))));
+  if (v.spread) parts.push(_t("kořeny rozprostřeny"));
+  if (v.offX || v.offZ) parts.push(_t("mimo střed nádoby"));
+  if (v.mound && spec.type !== 'ground') parts.push(_t("substrát navršen"));
+  if (v.moss !== 'none' && spec.type !== 'ground') parts.push(v.moss === 'full' ? _t("položen mech") : _t("mech vrácen"));
+  tl.act({ type: 'repot', pot: spec.type, potId: spec.id, prune: v.prune, yaw: v.yaw, tiltX: v.fwd, tiltZ: -v.side, spread: v.spread, offX: v.offX, offZ: v.offZ, mound: spec.type === 'ground' ? 0 : v.mound, glaze: v.glaze, moss: v.moss, label: _tf("Přesazeno: {0}", parts.join(', ')) });
   lastLogKey = '';
   persist();
   closeRepot();
@@ -1817,11 +1873,11 @@ function renderChooser() {
     const about = document.createElement('p'); about.textContent = sp.about;
     const care = document.createElement('p'); care.className = 'care'; care.textContent = sp.care;
     const btn = document.createElement('button');
-    btn.className = 'primary'; btn.textContent = 'Zasadit semínko'; btn.id = `plant-${id}`;
+    btn.className = 'primary'; btn.textContent = _t("Zasadit semínko"); btn.id = `plant-${id}`;
     let armed = 0;
     const fresh = tl.state.stage === 'seed' && !tl.actions.length;
     btn.onclick = () => {
-      if (!fresh && Date.now() - armed > 10000) { armed = Date.now(); btn.textContent = 'Nahradit rozpracovaný strom?'; return; }
+      if (!fresh && Date.now() - armed > 10000) { armed = Date.now(); btn.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
       tl = new Timeline(Math.floor(Math.random() * 1e9), [], RULES_LATEST, id);
       $<HTMLSelectElement>('rules').value = String(tl.rules);

@@ -1,6 +1,7 @@
 import type { Shoot, State, SurfaceRoot, Vec3 } from './types';
 import { P, WEEDS, potById } from './params';
 import { speciesOf } from './species';
+import { _t } from '../i18n';
 
 export const YEAR = 365;
 export const yearOf = (day: number) => Math.floor(day / YEAR);
@@ -245,12 +246,12 @@ export const breakRisk = (s: State, sh: Shoot, angle: number, z = 0, axis?: Vec3
 /** Sezónní násobek stresu z přesazení: nejšetrnější je předjaří při nalévání pupenů. */
 export function repotSeason(s: State): { k: number; name: string } {
   const doy = doyOf(s.day);
-  if (s.stage === 'seed') return { k: 0, name: 'semínko' };
-  if (s.gdd >= P.flushGdd && s.gdd < P.budSetGdd) return { k: 2.5, name: 'strom raší a roste – nejhorší doba' };
-  if (s.gdd >= P.budSetGdd && doy < 235) return { k: 2.0, name: 'vrchol léta – nevhodná doba' };
-  if (doy >= 235 && doy < 275) return { k: 1.3, name: 'pozdní léto – náhradní termín' };
-  if (doy >= 275 || doy < 45) return { k: 1.6, name: 'podzim a zima – kořeny neregenerují' };
-  return { k: 1.0, name: 'předjaří, pupeny nalévají – nejlepší doba' };
+  if (s.stage === 'seed') return { k: 0, name: _t("semínko") };
+  if (s.gdd >= P.flushGdd && s.gdd < P.budSetGdd) return { k: 2.5, name: _t("strom raší a roste – nejhorší doba") };
+  if (s.gdd >= P.budSetGdd && doy < 235) return { k: 2.0, name: _t("vrchol léta – nevhodná doba") };
+  if (doy >= 235 && doy < 275) return { k: 1.3, name: _t("pozdní léto – náhradní termín") };
+  if (doy >= 275 || doy < 45) return { k: 1.6, name: _t("podzim a zima – kořeny neregenerují") };
+  return { k: 1.0, name: _t("předjaří, pupeny nalévají – nejlepší doba") };
 }
 
 export function repotStress(s: State, prune: number): number {

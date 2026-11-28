@@ -9,7 +9,6 @@ export function temperature(seed: number, year: number, doy: number): number {
   return 9 + anomaly * 0.5 + 10.5 * Math.cos((2 * Math.PI * (doy - 200 + wave * 0.3)) / 365);
 }
 
-export const MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
 const MDAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 export function dateOf(doy: number): { day: number; month: number } {

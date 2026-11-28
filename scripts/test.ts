@@ -1,5 +1,7 @@
 // Testy simulačního jádra (bez grafiky): node scripts/run.mjs scripts/test.ts
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { Timeline } from '../src/sim/timeline';
 import { splitShoot, wholeBranch } from '../src/sim/actions';
 import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
@@ -788,6 +790,21 @@ test('v13: po zkrácení javoru v době růstu vyrůstají výhonky u řezu, ne 
   assert.ok(Math.max(...old.pinch) > 1.5, 've v12 skončily pupeny za koncem výhonu (chyba, kterou v13 opravuje)');
   assert.ok(Math.max(...now.pinch) <= 1 + 1e-9, `v13: pupeny na výhonu (max ${Math.max(...now.pinch)})`);
   assert.ok(now.maxAttach <= 1 + 1e-9, `v13: žádný výhon za koncem rodiče (max ${now.maxAttach})`);
+});
+
+test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
+  execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
+  const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
+  const ph = (x: string) => (x.match(/\{\d+\}/g) ?? []).sort().join(',');
+  for (const lang of ['en', 'de']) {
+    const d = JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
+    const missing = keys.filter((k) => !(k in d) || !d[k].trim());
+    assert.equal(missing.length, 0, `${lang}: chybí ${missing.length} překladů, např. ${JSON.stringify(missing.slice(0, 3))}`);
+    const bad = keys.filter((k) => ph(k) !== ph(d[k]));
+    assert.equal(bad.length, 0, `${lang}: nesedí zástupné symboly u ${JSON.stringify(bad.slice(0, 3))}`);
+    const lead = keys.filter((k) => /^\s/.test(k) !== /^\s/.test(d[k]));
+    assert.equal(lead.length, 0, `${lang}: mezera na začátku nesedí u ${JSON.stringify(lead.slice(0, 3))}`);
+  }
 });
 
 console.log(`\n${n} testů prošlo`);

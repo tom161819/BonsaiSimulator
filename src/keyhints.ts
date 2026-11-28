@@ -2,6 +2,7 @@
 // Drží se stavu klávesnice a myši: stisknutá klávesa se v panelu „zamáčkne“, řádek, který odpovídá právě držené
 // kombinaci (Ctrl / Shift), se zvýrazní a ostatní zeslábnou, stisknuté tlačítko myši na ikoně svítí.
 // Čísla 1–4 přepínají nástroje.
+import { _t, _tf } from './i18n';
 
 export type HintTool = 'cut' | 'bud' | 'leaf' | 'wire';
 
@@ -10,43 +11,43 @@ interface Row { parts: Part[]; mods: '' | 'ctrl' | 'shift'; label: string; sub: 
 
 const TOOLS: Record<HintTool, { name: string; key: string; rows: Row[] }> = {
   cut: {
-    name: 'Nůžky', key: '1',
+    name: _t("Nůžky"), key: '1',
     rows: [
-      { parts: ['L'], mods: '', label: 'Zkrátit větev', sub: 'v místě pod kurzorem' },
-      { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: 'Celá větev', sub: 'až k rozvětvení' },
-      { parts: ['shift', '+', 'L', 'drag'], mods: 'shift', label: 'Řez podle linie', sub: 'protne všechny větve' },
+      { parts: ['L'], mods: '', label: _t("Zkrátit větev"), sub: _t("v místě pod kurzorem") },
+      { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: _t("Celá větev"), sub: _t("až k rozvětvení") },
+      { parts: ['shift', '+', 'L', 'drag'], mods: 'shift', label: _t("Řez podle linie"), sub: _t("protne všechny větve") },
     ],
   },
   bud: {
-    name: 'Pinzeta', key: '2',
+    name: _t("Pinzeta"), key: '2',
     rows: [
-      { parts: ['L'], mods: '', label: 'Vyštípnout pupen', sub: 'vytrhnout plevel, sloupnout mech' },
+      { parts: ['L'], mods: '', label: _t("Vyštípnout pupen"), sub: _t("vytrhnout plevel, sloupnout mech") },
     ],
   },
   leaf: {
-    name: 'Listy', key: '3',
+    name: _t("Listy"), key: '3',
     rows: [
-      { parts: ['L'], mods: '', label: 'Odstranit listy', sub: 'z jednoho výhonu' },
-      { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: 'Listy z celé větve', sub: 'až k rozvětvení' },
+      { parts: ['L'], mods: '', label: _t("Odstranit listy"), sub: _t("z jednoho výhonu") },
+      { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: _t("Listy z celé větve"), sub: _t("až k rozvětvení") },
     ],
   },
   wire: {
-    name: 'Drát', key: '4',
+    name: _t("Drát"), key: '4',
     rows: [
-      { parts: ['L', 'drag'], mods: '', label: 'Ohnout větev', sub: 'držené místo jde za myší' },
-      { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: 'Bod ohybu', sub: 'odsud se ohne další tah' },
-      { parts: ['shift', '+', 'L', 'drag'], mods: 'shift', label: 'Od sebe / k sobě', sub: 'posun do hloubky' },
-      { parts: ['L'], mods: '', label: 'Sundat drát', sub: 'klik na nadrátovaný výhon' },
+      { parts: ['L', 'drag'], mods: '', label: _t("Ohnout větev"), sub: _t("držené místo jde za myší") },
+      { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: _t("Bod ohybu"), sub: _t("odsud se ohne další tah") },
+      { parts: ['shift', '+', 'L', 'drag'], mods: 'shift', label: _t("Od sebe / k sobě"), sub: _t("posun do hloubky") },
+      { parts: ['L'], mods: '', label: _t("Sundat drát"), sub: _t("klik na nadrátovaný výhon") },
     ],
   },
 };
 const ORDER: HintTool[] = ['cut', 'bud', 'leaf', 'wire'];
 // u borovice je na místě nástroje Listy nástroj Svíčky
 const CANDLE = {
-  name: 'Svíčky', key: '3',
+  name: _t("Svíčky"), key: '3',
   rows: [
-    { parts: ['L'], mods: '', label: 'Zaštípnout svíčku', sub: 'v místě pod kurzorem' },
-    { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: 'Svíčky na celé větvi', sub: 'silné víc, slabé míň' },
+    { parts: ['L'], mods: '', label: _t("Zaštípnout svíčku"), sub: _t("v místě pod kurzorem") },
+    { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: _t("Svíčky na celé větvi"), sub: _t("silné víc, slabé míň") },
   ] as Row[],
 };
 
@@ -77,18 +78,18 @@ function partHtml(p: Part): string {
 
 const ROOT_HTML = `
   <div class="khead">
-    <span class="ktitle"><i class="kdot"></i><span class="kname-wrap"><b id="kName">Nůžky</b></span></span>
-    <div class="ksw" id="kSw" role="group" aria-label="Přepnout nástroj"></div>
-    <button id="kToggle" class="kbtn" aria-label="Skrýt nápovědu ovládání" aria-expanded="true" title="Skrýt / zobrazit nápovědu"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4.2 6 8l4-3.8"/></svg></button>
+    <span class="ktitle"><i class="kdot"></i><span class="kname-wrap"><b id="kName">${_t("Nůžky")}</b></span></span>
+    <div class="ksw" id="kSw" role="group" aria-label="${_t("Přepnout nástroj")}"></div>
+    <button id="kToggle" class="kbtn" aria-label="${_t("Skrýt nápovědu ovládání")}" aria-expanded="true" title="${_t("Skrýt / zobrazit nápovědu")}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4.2 6 8l4-3.8"/></svg></button>
   </div>
   <div class="kbody"><div class="kinner">
     <div id="kRows" class="krows"></div>
-    <div class="kview" aria-label="Pohled">
-      <span class="kv" title="Táhnutí levým tlačítkem otáčí pohled">${mouseIcon('L')}${DRAG}<em>otáčet</em></span>
-      <span class="kv" title="Táhnutí pravým tlačítkem posouvá pohled">${mouseIcon('R')}${DRAG}<em>posun</em></span>
-      <span class="kv kwheel" title="Kolečko přibližuje a oddaluje">${WHEEL}<em>zoom</em></span>
-      <span class="kv" title="Mezerník spouští a zastavuje čas"><kbd data-k="space">Mezerník</kbd><em>čas</em></span>
-      <span class="kv" title="Vrátí poslední zásah"><kbd data-k="ctrl">Ctrl</kbd><span class="kplus">+</span><kbd data-k="z">Z</kbd><em>zpět</em></span>
+    <div class="kview" aria-label="${_t("Pohled")}">
+      <span class="kv" title="${_t("Táhnutí levým tlačítkem otáčí pohled")}">${mouseIcon('L')}${DRAG}<em>${_t("otáčet")}</em></span>
+      <span class="kv" title="${_t("Táhnutí pravým tlačítkem posouvá pohled")}">${mouseIcon('R')}${DRAG}<em>${_t("posun")}</em></span>
+      <span class="kv kwheel" title="${_t("Kolečko přibližuje a oddaluje")}">${WHEEL}<em>${_t("zoom")}</em></span>
+      <span class="kv" title="${_t("Mezerník spouští a zastavuje čas")}"><kbd data-k="space">${_t("Mezerník")}</kbd><em>${_t("čas")}</em></span>
+      <span class="kv" title="${_t("Vrátí poslední zásah")}"><kbd data-k="ctrl">Ctrl</kbd><span class="kplus">+</span><kbd data-k="z">Z</kbd><em>${_t("zpět")}</em></span>
     </div>
   </div></div>`;
 
@@ -106,7 +107,7 @@ export function createKeyHints(root: HTMLElement, onPick: (t: HintTool) => boole
   for (const t of ORDER) {
     const b = document.createElement('button');
     b.className = 'ksw-b'; b.dataset.t = t; b.title = `${TOOLS[t].name} (${TOOLS[t].key})`;
-    b.setAttribute('aria-label', `${TOOLS[t].name} – klávesa ${TOOLS[t].key}`);
+    b.setAttribute('aria-label', _tf("{0} – klávesa {1}", TOOLS[t].name, TOOLS[t].key));
     b.innerHTML = `<kbd>${TOOLS[t].key}</kbd>`;
     b.onclick = () => { onPick(t); b.blur(); };
     sw.appendChild(b);
@@ -115,7 +116,7 @@ export function createKeyHints(root: HTMLElement, onPick: (t: HintTool) => boole
   const setHidden = (h: boolean, save = true) => {
     root.dataset.collapsed = h ? '1' : '0';
     toggle.setAttribute('aria-expanded', String(!h));
-    toggle.setAttribute('aria-label', h ? 'Zobrazit nápovědu ovládání' : 'Skrýt nápovědu ovládání');
+    toggle.setAttribute('aria-label', h ? _t("Zobrazit nápovědu ovládání") : _t("Skrýt nápovědu ovládání"));
     if (save) { try { localStorage.setItem(HIDDEN_KEY, h ? '1' : '0'); } catch { /* bez uložení */ } }
   };
   let stored = false;
@@ -204,7 +205,7 @@ export function createKeyHints(root: HTMLElement, onPick: (t: HintTool) => boole
       if (pine !== candle) {
         candle = pine;
         const b = sw.querySelector<HTMLButtonElement>('.ksw-b[data-t="leaf"]');
-        if (b) { const n = infoOf('leaf').name; b.title = `${n} (3)`; b.setAttribute('aria-label', `${n} – klávesa 3`); }
+        if (b) { const n = infoOf('leaf').name; b.title = `${n} (3)`; b.setAttribute('aria-label', _tf("{0} – klávesa 3", n)); }
         if (current === 'leaf') { render('leaf'); fit(); }
       }
       if (t !== current) { current = t; render(t); fit(); }
