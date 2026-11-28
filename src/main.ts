@@ -1074,7 +1074,7 @@ $('keep').onclick = async () => {
     const btn = $<HTMLButtonElement>('keep');
     btn.disabled = true;
     try {
-      const thumb = markThumb(await shrinkThumb(view.capture()));
+      const thumb = markThumb(await shrinkThumb(view.capture()), view.theta);
       await online.saveTree({ name: _tf("{0} · {1}. rok", speciesOf(s).name, yearOf(s.day) + 1), species: tl.species, seed: tl.seed, rules: tl.rules, day: s.day, actions: tl.actions.filter((a) => a.day <= s.day), thumb, height: stats(s).height });
       flash(_t("Strom je uložený ve vašem účtu. Ve sbírce ho můžete i vystavit."));
       onlineUi.refreshStats();
@@ -1086,7 +1086,7 @@ $('keep').onclick = async () => {
   const st = stats(s);
   list.push({
     id: `${Date.now()}`, name: _tf("{0} · {1}. rok", speciesOf(s).name, yearOf(s.day) + 1), seed: tl.seed, rules: tl.rules, species: tl.species,
-    actions: tl.actions.filter((a) => a.day <= s.day), day: s.day, thumb: markThumb(view.capture()), height: st.height, savedAt: new Date().toISOString(),
+    actions: tl.actions.filter((a) => a.day <= s.day), day: s.day, thumb: markThumb(view.capture(), view.theta), height: st.height, savedAt: new Date().toISOString(),
   });
   if (!saveShelf(list)) { flash(_t("Sbírku se nepodařilo uložit – úložiště prohlížeče je plné nebo nedostupné.")); return; }
   syncShelfBtn();
@@ -1132,12 +1132,12 @@ function layoutBench(items = benchItems, force = true) {
 
 /** Náhled stromu: kde je spodek misky a jak je miska široká (v pixelech obrázku). Náhledy mají průhledné pozadí,
  *  takže stačí najít nejnižší neprůhledný řádek a šířku neprůhledných pixelů těsně nad ním. */
-const thumbCache = new Map<string, { w: number; h: number; x0: number; x1: number; yb: number } | null>();
+const thumbCache = new Map<string, { w: number; h: number; x0: number; x1: number; yb: number; hh: number } | null>();
 function analyseThumb(img: HTMLImageElement) {
   const key = `${img.src.length}:${img.src.slice(-96)}`;
   if (thumbCache.has(key)) return thumbCache.get(key)!;
   const w = img.naturalWidth, h = img.naturalHeight;
-  let out: { w: number; h: number; x0: number; x1: number; yb: number } | null = null;
+  let out: { w: number; h: number; x0: number; x1: number; yb: number; hh: number } | null = null;
   try {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -1151,7 +1151,13 @@ function analyseThumb(img: HTMLImageElement) {
       const band = Math.max(3, Math.round(h * 0.035));
       let x0 = w, x1 = -1;
       for (let y = Math.max(0, yb - band); y <= yb; y++) for (let x = 0; x < w; x++) if (opaque(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
-      out = { w, h, x0, x1, yb };
+      // spodní obrys misky je v perspektivě elipsa: kousek od kraje leží její spodek výš než uprostřed vpředu;
+      // z rozdílu se odhadne její poloviční výška hh (na 8 % šířky od kraje je spodek elipsy v 54 % hh)
+      const lowest = (x: number) => { for (let y = h - 1; y >= 0; y--) if (opaque(x, y)) return y; return yb; };
+      const inset = Math.round((x1 - x0) * 0.08);
+      const ys = (lowest(x0 + inset) + lowest(x1 - inset)) / 2;
+      const hh = Math.max(0, Math.min((x1 - x0) * 0.35, (yb - ys) / 0.457));
+      out = { w, h, x0, x1, yb, hh };
     }
   } catch { /* náhled nejde přečíst – stojan zůstane výchozí */ }
   thumbCache.set(key, out);
@@ -1174,7 +1180,6 @@ function fitStand(kept: HTMLElement) {
     stand.append(top, front, feet);
     img.after(stand);
   }
-  const st = stand;
   const apply = () => {
     const a = analyseThumb(img), bw = img.clientWidth, bh = img.clientHeight;
     if (!a || !bw || !bh) return;
@@ -1182,11 +1187,15 @@ function fitStand(kept: HTMLElement) {
     const potW = (a.x1 - a.x0 + 1) * sc, potC = offX + ((a.x0 + a.x1 + 1) / 2) * sc;
     const sw = Math.min(bw * 0.96, Math.max(bw * 0.3, potW * 1.22 + 14));
     const dx = Math.max(-(bw - sw) / 2, Math.min((bw - sw) / 2, potC - bw / 2));
-    const topH = (st.querySelector('.sTop') as HTMLElement).offsetHeight;
+    // horní deska stojanu je o čtvrtinu hlubší než spodek misky (v perspektivě náhledu), střed spodku misky sedí
+    // doprostřed desky – miska stojí na desce, nenoří se do ní ani nepřečnívá dopředu
+    const hh = a.hh * sc, base = kept.closest('.expoTree') ? 15 : kept.closest('#bench.narrow') ? 7 : 10; // výchozí výška desky podle místa
+    const topH = Math.max(base * 0.6, Math.min(base * 3, hh * 2.5));
     kept.style.setProperty('--sw', `${Math.round(sw)}px`);
     kept.style.setProperty('--sx', `${Math.round(dx)}px`);
-    // průhledný okraj pod miskou se schová a spodek misky dosedne doprostřed horní desky
-    kept.style.setProperty('--sink', `${-Math.round((a.h - 1 - a.yb) * sc + topH * 0.55)}px`);
+    kept.style.setProperty('--topH', `${Math.round(topH)}px`);
+    // průhledný okraj pod miskou se schová; nejnižší bod misky (přední okraj spodku) leží hh pod středem desky
+    kept.style.setProperty('--sink', `${-Math.round((a.h - 1 - a.yb) * sc + topH / 2 + hh)}px`);
   };
   if (img.complete && img.naturalWidth) apply(); else img.addEventListener('load', apply, { once: true });
 }
@@ -1225,6 +1234,7 @@ function renderSamples() {
       flash(_t("Strom je načtený i s deníkem – posuvníkem času si projdete, jak vznikal."));
     };
     row.append(open);
+    attachSpin(el, img, { key: () => `sample:${k.id}`, rec: () => ({ seed: k.seed, actions: k.actions, day: k.day, rules: k.rules, species: 'pine' }) });
     card.append(title, about, info, row);
     el.append(img, placard(SPECIES.pine.name));
     items.push({ tree: el, card });
@@ -1327,7 +1337,25 @@ async function renderShelf() {
       syncShelfBtn(); renderShelf();
     };
     row.append(del);
-    card.append(name, info, row);
+    // otáčení tažením; zvolený pohled jde uložit jako portrét stromu
+    const pick = document.createElement('button');
+    pick.textContent = _t("Nastavit jako přední pohled"); pick.hidden = true; pick.className = 'pickView';
+    const spin = attachSpin(el, img, {
+      key: () => `shelf:${k.key}`, rec: () => k, pickBtn: pick,
+      onPick: async (frame, theta) => {
+        pick.disabled = true;
+        try {
+          let url = markThumb(frame.toDataURL('image/png'), theta);
+          if (k.cloud) { url = markThumb(await shrinkThumb(url), theta); await online!.updateThumb(k.key, url); }
+          else { const l = loadShelf(), x = l.find((y) => y.id === k.key); if (x) { x.thumb = url; saveShelf(l); } }
+          k.thumb = url; img.src = url;
+          spin.adopt(); fitStand(el);
+          flash(_t("Přední pohled uložen – takhle bude strom vidět ve sbírce i na výstavě."));
+        } catch (e) { flash(czError(e)); }
+        pick.disabled = false;
+      },
+    });
+    card.append(name, info, row, pick);
     el.append(img, placard((SPECIES[k.species as keyof typeof SPECIES] ?? SPECIES.pine).name));
     items.push({ tree: el, card });
   }
@@ -1339,16 +1367,98 @@ async function renderShelf() {
 // Starší náhledy se ze záznamu stromu přefotí a uloží; značka verze je parametr v adrese obrázku (data:image/…;v=2;…).
 const THUMB_V = 2;
 const thumbCurrent = (u: string | null | undefined) => !!u && u.startsWith('data:') && u.slice(0, 40).includes(`;v=${THUMB_V};`);
-const markThumb = (u: string) => u.replace(/^data:([^;,]+)(;v=\d+)?/, `data:$1;v=${THUMB_V}`);
+/** úhel pohledu, ze kterého je portrét vyfocený (parametr ;th= v adrese obrázku), nebo null */
+const thumbTheta = (u: string | null | undefined) => { const m = u?.slice(0, 90).match(/;th=(-?\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
+/** značka verze pohledu (;v=2) a úhlu (;th=); bez úhlu zůstane ten, co v adrese už je */
+const markThumb = (u: string, theta?: number | null) => {
+  const th = theta ?? thumbTheta(u);
+  return u.replace(/^data:([^;,]+)((?:;[a-z]+=[^;,]*)*)/, `data:$1;v=${THUMB_V}${th !== null && th !== undefined ? `;th=${th.toFixed(3)}` : ''}`);
+};
+const PORTRAIT_THETA = 0.3; // výchozí úhel portrétu (jako u vzorové sbírky)
 /** Nový portrét stromu ze záznamu (semínko + zásahy + pravidla + druh): strom se přehraje mimo rozpracovaný
  *  a vyfotí; scéna se pak vrátí k rozpracovanému stromu. */
-function renderThumb(rec: { seed: number; actions: Action[]; day: number; rules: number; species: string }): string {
+function renderThumb(rec: { seed: number; actions: Action[]; day: number; rules: number; species: string }, theta = PORTRAIT_THETA): string {
   const t = new Timeline(rec.seed, rec.actions, rec.rules, rec.species);
   t.seek(rec.day);
   view.setState(t.state);
-  const url = view.capture();
+  const f = view.captureFrames([theta])[0];
   view.setState(tl.state);
-  return markThumb(url);
+  return markThumb(f ? f.toDataURL('image/png') : '', theta);
+}
+
+// ---- otáčení stromu ve sbírce a na výstavě: při prvním tažení se strom vyfotí dokola (SPIN_N pohledů se stejným
+// záběrem), pak se při tažení jen přepínají hotové snímky. Ve vlastní sbírce jde zvolený pohled uložit jako portrét.
+type TreeRec = { seed: number; actions: Action[]; day: number; rules: number; species: string };
+const SPIN_N = 24;
+interface Spin { key: string; frames: HTMLCanvasElement[]; th0: number }
+let spinCache: Spin | null = null;
+function spinFrames(key: string, rec: TreeRec, th0: number): Spin {
+  if (spinCache?.key === key && spinCache.th0 === th0) return spinCache;
+  const t = new Timeline(rec.seed, rec.actions, rec.rules, rec.species);
+  t.seek(rec.day);
+  view.setState(t.state);
+  const frames = view.captureFrames(Array.from({ length: SPIN_N }, (_, k) => th0 + (k / SPIN_N) * Math.PI * 2));
+  view.setState(tl.state);
+  spinCache = { key, frames, th0 };
+  return spinCache;
+}
+/** Tažením myší do stran se strom otáčí. key/rec určují strom (na výstavě se mění s přepínáním), onPick uloží
+ *  zvolený pohled. Vrací reset() pro výměnu stromu. */
+function attachSpin(box: HTMLElement, img: HTMLImageElement, o: { key: () => string | null; rec: () => Promise<TreeRec | null> | TreeRec | null; onPick?: (frame: HTMLCanvasElement, theta: number) => void; pickBtn?: HTMLButtonElement }) {
+  img.classList.add('spinnable');
+  img.draggable = false;
+  img.title = _t("Táhnutím do stran strom otočíte");
+  let spin: Spin | null = null, idx = 0, start = 0, x0 = 0, drag = false, busy = false, cv: HTMLCanvasElement | null = null;
+  const at = () => ((idx % SPIN_N) + SPIN_N) % SPIN_N;
+  const draw = () => {
+    if (!spin) return;
+    if (!cv) { cv = document.createElement('canvas'); cv.className = 'spinCv'; cv.setAttribute('aria-hidden', 'true'); box.appendChild(cv); }
+    const r = window.devicePixelRatio || 1, cw = img.clientWidth, ch = img.clientHeight;
+    Object.assign(cv.style, { left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${cw}px`, height: `${ch}px` });
+    cv.width = Math.round(cw * r); cv.height = Math.round(ch * r);
+    const f = spin.frames[at()], sc = Math.min(cv.width / f.width, cv.height / f.height);
+    const ctx = cv.getContext('2d')!;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(f, (cv.width - f.width * sc) / 2, cv.height - f.height * sc, f.width * sc, f.height * sc);
+    img.style.visibility = at() === 0 ? '' : 'hidden';
+    cv.style.visibility = at() === 0 ? 'hidden' : '';
+    if (o.pickBtn) o.pickBtn.hidden = at() === 0;
+  };
+  const prepare = () => {
+    const key = o.key();
+    if (!key || busy) return;
+    busy = true; box.classList.add('spinBusy');
+    // chvilka na vykreslení ukazatele, pak se strom (synchronně) vyfotí dokola
+    setTimeout(async () => {
+      try {
+        const rec = await o.rec();
+        if (rec && o.key() === key) spin = spinFrames(`${key}|${rec.day}|${rec.actions.length}|${rec.rules}`, rec, thumbTheta(img.src) ?? PORTRAIT_THETA);
+      } catch { spin = null; }
+      busy = false; box.classList.remove('spinBusy');
+      if (spin) draw();
+    }, 40);
+  };
+  img.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    img.setPointerCapture(e.pointerId);
+    drag = true; x0 = e.clientX; start = idx;
+    if (!spin) prepare();
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!drag || !spin) return;
+    const n = start - Math.round((e.clientX - x0) / 10); // tažení doprava otáčí strom doprava
+    if (n !== idx) { idx = n; draw(); }
+  });
+  const up = () => { drag = false; };
+  img.addEventListener('pointerup', up);
+  img.addEventListener('pointercancel', up);
+  if (o.pickBtn && o.onPick) o.pickBtn.onclick = () => { if (spin) o.onPick!(spin.frames[at()], spin.th0 + (at() / SPIN_N) * Math.PI * 2); };
+  return {
+    reset() { spin = null; idx = 0; img.style.visibility = ''; if (cv) cv.style.visibility = 'hidden'; if (o.pickBtn) o.pickBtn.hidden = true; },
+    /** po uložení nového portrétu: zvolený snímek je nový začátek otáčení */
+    adopt() { if (spin) { const k = at(); spin = { ...spin, frames: [...spin.frames.slice(k), ...spin.frames.slice(0, k)], th0: spin.th0 + (k / SPIN_N) * Math.PI * 2 }; spinCache = spin; idx = 0; draw(); } },
+  };
 }
 /** Postupně přefotí staré náhledy ve sbírce (po jednom, ať stránka nezamrzne) a uloží je. */
 async function upgradeThumbs(entries: ShelfEntry[], items: BenchItem[], token: number) {
@@ -1359,9 +1469,10 @@ async function upgradeThumbs(entries: ShelfEntry[], items: BenchItem[], token: n
     if (token !== shelfToken || $('shelf').hidden) return;
     $('shelfCount').dataset.note = _tf("překresluji náhledy {0}/{1}", ++done, todo.length);
     let url: string;
-    try { url = renderThumb(e); } catch { continue; }
+    const th = thumbTheta(e.thumb) ?? PORTRAIT_THETA;
+    try { url = renderThumb(e, th); } catch { continue; }
     if (e.cloud) {
-      url = markThumb(await shrinkThumb(url));
+      url = markThumb(await shrinkThumb(url), th);
       online?.updateThumb(e.key, url).catch(() => undefined);
     } else {
       const l = loadShelf(), x = l.find((y) => y.id === e.key);
@@ -1404,6 +1515,7 @@ const onlineUi = initOnline(online, {
   },
   pause: () => { playing = false; },
   openTransfer: (mode) => openTransfer(mode),
+  attachSpin: (box, img, key, rec) => attachSpin(box, img, { key, rec }),
   fitStand,
   thumbCurrent,
   renderThumb,
@@ -1552,7 +1664,7 @@ $('xferImport').onclick = async () => {
       msg.textContent = _tf("Ukládám {0}/{1}: {2}…", done + skipped + 1, list.length, t.name);
       await new Promise((r) => setTimeout(r, 30));
       let thumb: string | null = null;
-      try { thumb = markThumb(await shrinkThumb(renderThumb(t))); } catch { thumb = null; }
+      try { thumb = markThumb(await shrinkThumb(renderThumb(t)), PORTRAIT_THETA); } catch { thumb = null; }
       await online.saveTree({ ...t, thumb });
       known.add(key(t)); done++;
     }
@@ -1647,6 +1759,7 @@ function wireCheck(frac = 1) {
   pickCheck: (d?: number, f?: number, sh?: boolean) => view.pickCheck(d, f, sh),
   jointGap: () => ({ ...view.jointGap, attach: view.attachGap }),
   floating: () => view.floating,
+  camera: (phi: number, dist: number, ty: number, theta = 0) => { view.auto = false; view.phi = phi; view.dist = dist; view.theta = theta; view.target.set(0, ty, 0); },
   state: () => tl.state,
   jointInfo: () => [...view.jointInfo.entries()].map(([id, v]) => ({ id, ...v })),
   focus: (id: number, distR = 9) => view.focusShoot(id, distR),

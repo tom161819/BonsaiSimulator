@@ -214,10 +214,19 @@
   .expoTree img { width: min(100%, 420px); height: min(52vh, 480px); object-fit: contain; object-position: bottom; display: block; position: relative; z-index: 1; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.25)); }
   .expoTree img.loading { opacity: 0.35; }
   /* výstava: stejný stojan a stůl s látkou jako ve sbírce, jen větší */
-  .expoTree { --clothTop: 44px; --drape: 64px; width: 100%; }
+  .expoTree { --clothTop: 44px; --drape: 64px; width: 100%; position: relative; }
+  /* otáčení stromu tažením: hotové snímky se kreslí do plátna přes obrázek */
+  .spinnable { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .spinnable:active { cursor: grabbing; }
+  .spinCv { position: absolute; z-index: 3; pointer-events: none; }
+  .spinBusy::before { content: ''; position: absolute; z-index: 5; left: 50%; top: 42%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--fg) 25%, transparent); border-top-color: var(--accent); animation: spinRot .8s linear infinite; }
+  @keyframes spinRot { to { transform: rotate(360deg); } }
+  .bCards .card .pickView { min-height: 26px; padding: 3px 8px; font-size: 11.5px; border-color: var(--accent); }
+  .bCards .card .pickView[hidden] { display: none; }
   .expoTree img { margin-bottom: var(--sink, -7px); z-index: 3; }
   .expoTree .stand { margin-bottom: calc(var(--clothTop) * -0.62); z-index: 2; }
-  .expoTree .stand .sTop { height: 15px; } .expoTree .stand .sFront { height: 19px; } .expoTree .stand .sFeet { height: 10px; }
+  .expoTree .stand .sTop { height: var(--topH, 15px); } .expoTree .stand .sFront { height: 19px; } .expoTree .stand .sFeet { height: 10px; }
   .expoTree .bTable { width: min(100%, 560px); }
   .expoNav { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; padding: 0; margin-bottom: 170px; background: var(--panel); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .expoNav svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -274,13 +283,13 @@
   .kept img { position: relative; z-index: 2; width: 100%; height: var(--treeH); object-fit: contain; object-position: bottom; display: block; margin-bottom: var(--sink, -5px); }
   /* stojan: horní deska (vidět shora pod malým úhlem, jako na náhledu), přední hrana a nožky */
   .stand { position: relative; z-index: 1; width: var(--sw, 62%); transform: translateX(var(--sx, 0px)); display: flex; flex-direction: column; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.35)); }
-  .stand .sTop { height: 10px; clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
+  .stand .sTop { height: var(--topH, 10px); clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
     background: linear-gradient(rgba(60, 25, 10, 0.25), rgba(255, 220, 185, 0.22)), url("tex/bench.jpg") 0 0 / 300px auto; }
   .stand .sFront { height: 13px; border-radius: 0 0 2px 2px;
     background: linear-gradient(rgba(255, 225, 190, 0.35) 0 1px, rgba(0, 0, 0, 0.05) 1px, rgba(0, 0, 0, 0.32)), url("tex/bench.jpg") 0 -40px / 300px auto; }
   .stand .sFeet { height: 7px; display: flex; justify-content: space-between; padding: 0 5%; }
   .stand .sFeet i { width: 13%; min-width: 7px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.1) 40%, rgba(0, 0, 0, 0.45)), url("tex/bench.jpg") 0 -80px / 300px auto; border-radius: 0 0 2px 2px; }
-  #bench.narrow .stand .sTop { height: 7px; } #bench.narrow .stand .sFront { height: 9px; } #bench.narrow .stand .sFeet { height: 5px; }
+  #bench.narrow .stand .sTop { height: var(--topH, 7px); } #bench.narrow .stand .sFront { height: 9px; } #bench.narrow .stand .sFeet { height: 5px; }
   /* stín stojanu na látce */
   .kept::after { content: ''; position: absolute; z-index: 0; left: calc(50% + var(--sx, 0px) - var(--sw, 62%) * 0.5 - 4%); width: calc(var(--sw, 62%) + 8%); bottom: -6px; height: 12px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); }
   .placard {
