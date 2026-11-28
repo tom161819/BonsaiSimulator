@@ -63,6 +63,8 @@ class Buf {
 }
 
 const RAD = 6;
+/** šířka desky pracovního stolu v cm */
+const TABLE_W = 110;
 
 /** Periodický hodnotový šum (dlaždicovatelný) pro procedurální textury. */
 function tileNoise(x: number, y: number, px: number, py: number, seed: number) {
@@ -145,6 +147,27 @@ function barkTexture(style: BarkStyle = 'pine'): THREE.CanvasTexture {
   return t;
 }
 
+/** Skvrny, ve kterých se borka mění postupně (bříza: bílá vystupuje nejdřív v napříč protažených
+ *  ostrůvcích). Hodnoty jsou rovnoměrně rozložené 0..1, takže práh odpovídá podílu plochy. */
+function patchTexture(): THREE.DataTexture {
+  const N = 128, val = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N;
+    val[y * N + x] = tileNoise(u * 4, v * 4, 4, 4, 71) + 0.45 * tileNoise(u * 9, v * 9, 9, 9, 72) + 0.2 * tileNoise(u * 23, v * 23, 23, 23, 73);
+  }
+  const order = Array.from(val.keys()).sort((a, b) => val[a] - val[b]);
+  const data = new Uint8Array(N * N * 4);
+  order.forEach((i, rank) => { const g = Math.round((rank / (N * N - 1)) * 255); data.set([g, g, g, 255], i * 4); });
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Bříza bělokorá: bílá borka se objeví až na silnějším a starším dřevě – na kmeni zhruba od 1,5 cm průměru
+ *  a 4 let, celá bílá kolem 5 cm a 11 let. Tenké větvičky zůstávají tmavě červenohnědé s čočinkami. */
+const birchWhite = (age: number, sh: Shoot) => smooth((age - 4) / 7) * smooth((2 * radiusOf(sh) - 1.5) / 3.5);
+
 /** Mladá větvička: jemné podélné rýhování, světlé čočinky a tmavší skvrnky. Šedá textura, kterou se
  *  násobí barva výhonu; kde už je borka, postupně mizí. */
 function twigTexture(): THREE.CanvasTexture {
@@ -210,7 +233,7 @@ function leafAtlas(): THREE.CanvasTexture {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, H - C, C, C); // buňka (0,0) = levý dolní roh
   const spec: Record<string, { teeth: number; amp: number; veins: number; palm?: boolean }> = {
-    ovate: { teeth: 26, amp: 0.022, veins: 11 }, beech: { teeth: 14, amp: 0.012, veins: 8 }, delta: { teeth: 16, amp: 0.03, veins: 6 },
+    ovate: { teeth: 26, amp: 0.022, veins: 11 }, beech: { teeth: 14, amp: 0.012, veins: 8 }, delta: { teeth: 24, amp: 0.026, veins: 7 },
     lobed: { teeth: 0, amp: 0, veins: 5 }, palmate: { teeth: 0, amp: 0, veins: 0, palm: true },
   };
   for (const [name, [cx, cy]] of Object.entries(LEAF_CELL)) {
@@ -396,10 +419,50 @@ const MAX_FASCICLES = 30000;
 const LEAF: Record<Exclude<LeafShape, 'needle' | 'tuft'>, [number, number][]> = {
   ovate: [[0, 0], [0.3, 0.14], [0.48, 0.4], [0.4, 0.68], [0.18, 0.9], [0, 1]], // habr: vejčitý, zašpičatělý
   beech: [[0, 0], [0.36, 0.16], [0.5, 0.45], [0.42, 0.74], [0.16, 0.94], [0, 1]], // buk: široce vejčitý
-  delta: [[0, 0], [0.5, 0.16], [0.36, 0.48], [0.14, 0.82], [0, 1]], // bříza: trojúhelníkovitý
+  delta: [[0, 0], [0.24, 0.02], [0.42, 0.08], [0.49, 0.2], [0.47, 0.3], [0.3, 0.6], [0.13, 0.82], [0.03, 0.95], [0, 1]], // bříza: kosníkovitý s protaženou špičkou
   lobed: [[0, 0], [0.14, 0.05], [0.1, 0.16], [0.34, 0.26], [0.2, 0.38], [0.48, 0.52], [0.26, 0.63], [0.44, 0.8], [0.18, 0.86], [0.12, 0.98], [0, 1]], // dub: laločnatý
   palmate: [[0, 0.05], [0.16, 0], [0.5, 0.1], [0.3, 0.3], [0.5, 0.52], [0.24, 0.55], [0.16, 0.74], [0, 1]], // javor babyka: dlanitý
 };
+
+/** Jehlice borovice: šířka napříč (u), délka od báze ke špičce (v). Tmavší zaoblené okraje, uprostřed řady
+ *  průduchů jako jemné modrobílé tečkované linky (dávají jehličí sivý, ojíněný nádech) a nažloutlá špička.
+ *  Šedobílá textura se násobí barvou jehlice podle stáří. */
+function needleTexture(): THREE.CanvasTexture {
+  const W = 32, H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d')!;
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x + 0.5) / W, v = 1 - (y + 0.5) / H; // v = 0 u báze (dole)
+    const e = Math.abs(u - 0.5) * 2; // 0 střed, 1 okraj
+    let r = 0.86 - 0.3 * e * e * e, g = r, b = r;
+    // řady průduchů: tři linky, tečkované po délce
+    for (const c of [0.36, 0.5, 0.64]) {
+      const line = Math.max(0, 1 - Math.abs(u - c) / 0.045);
+      const dot = 0.55 + 0.45 * Math.sin(v * H * 1.9 + c * 40) ** 2;
+      const k = line * dot * 0.32;
+      r += (0.93 - r) * k; g += (1.0 - g) * k; b += (1.06 - b) * k;
+    }
+    // jemné podélné pruhování a nepravidelnosti
+    const n = 0.05 * (tileNoise(u * 3, v * 40, 3, 40, 81) - 0.5);
+    r += n; g += n; b += n;
+    // špička nažloutlá a tmavší
+    const tip = smooth((v - 0.86) / 0.14);
+    r *= 1 - 0.05 * tip; g *= 1 - 0.1 * tip; b *= 1 - 0.35 * tip;
+    const o = (y * W + x) * 4;
+    img.data[o] = Math.round(clamp(r, 0, 1) * 255); img.data[o + 1] = Math.round(clamp(g, 0, 1) * 255); img.data[o + 2] = Math.round(clamp(b, 0, 1) * 255);
+    img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Řapík (podíl délky čepele) a převis listů podle druhu; bříza má listy na dlouhých tenkých řapících a visí. */
+const LEAF_HANG: Partial<Record<string, { pet: number; droop: number }>> = { birch: { pet: 0.42, droop: 0.6 } };
 
 function woodColor(s: State, sh: Shoot, out: number[]) {
   const age = yearOf(s.day) - sh.bornYear;
@@ -410,7 +473,11 @@ function woodColor(s: State, sh: Shoot, out: number[]) {
     // letorost zelený, pak barva větviček, s věkem kůra druhu (bříza bělá, buk šedne, dub tmavne)
     if (age === 0 && sh.elong) c = [0.5, 0.6, 0.3];
     else if (age <= 1) c = sp.twigColor;
-    else {
+    else if (sp.id === 'birch') {
+      // tmavě červenohnědá větvička → měděně šedohnědá mladá kůra → bílá (jen silné a staré dřevo)
+      const k = smooth((age - 1) / 6), wt = birchWhite(age, sh);
+      c = [0, 1, 2].map((q) => { const brown = sp.twigColor[q] + ([0.5, 0.39, 0.33][q] - sp.twigColor[q]) * k; return brown + (sp.barkColor[q] - brown) * wt; });
+    } else {
       const k = smooth((age - 1) / Math.max(2, sp.barkAge * 0.6)), k2 = smooth((age - sp.barkAge) / (sp.barkAge + 4));
       c = [0, 1, 2].map((q) => (sp.twigColor[q] + (sp.barkColor[q] - sp.twigColor[q]) * k) * (1 - k2) + sp.oldBarkColor[q] * k2);
     }
@@ -449,7 +516,12 @@ export class TreeView {
   private wood = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.3 }));
   private bark: THREE.Mesh;
   private barkStyle: BarkStyle | '' = '';
+  /** olistění kreslené texturou jehlice (borovice), jinak atlasem listů */
+  private needleFoliage = false;
+  private needleTex: THREE.Texture | null = null;
   private photoU = { value: 0 };
+  /** 1 = borka přibývá ve skvrnách (bříza) */
+  private patchU = { value: 0 };
   private photoCache = new Map<string, { d: THREE.Texture; n: THREE.Texture } | null>();
   private barkCache = new Map<BarkStyle, THREE.CanvasTexture>();
   private leafTex: THREE.Texture = leafAtlas();
@@ -656,11 +728,20 @@ export class TreeView {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = aBark;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', 'varying float vBark;\n#include <common>')
-        .replace('#include <common>', 'uniform float uPhoto;\nuniform sampler2D uTwig;\n#include <common>')
-        .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec3 barkTex = texture2D(map, vMapUv).rgb;\n diffuseColor.rgb *= mix(texture2D(uTwig, vMapUv * vec2(1.0, 3.0)).rgb * 1.3, vec3(1.0), smoothstep(0.0, 0.6, vBark));\n diffuseColor.rgb = uPhoto > 0.5 ? mix(diffuseColor.rgb, barkTex * 1.6, vBark) : diffuseColor.rgb * mix(vec3(1.0), barkTex * 1.3, vBark);\n#endif')
+        .replace('#include <common>', 'uniform float uPhoto, uPatch;\nuniform sampler2D uTwig, uPatchTex;\n#include <common>')
+        // u břízy borka nepřibývá rovnoměrně, ale ve skvrnách: místo s nižším prahem zbělá dřív
+        .replace('#include <map_fragment>', `#ifdef USE_MAP
+ vec3 barkTex = texture2D(map, vMapUv).rgb;
+ float bk = vBark;
+ if (uPatch > 0.5) { float th = 0.08 + 0.78 * texture2D(uPatchTex, vMapUv * vec2(0.3, 1.4)).r; bk = smoothstep(th - 0.09, th + 0.09, vBark); }
+ diffuseColor.rgb *= mix(texture2D(uTwig, vMapUv * vec2(1.0, 3.0)).rgb * 1.3, vec3(1.0), smoothstep(0.0, 0.6, bk));
+ diffuseColor.rgb = uPhoto > 0.5 ? mix(diffuseColor.rgb, barkTex * 1.6, bk) : diffuseColor.rgb * mix(vec3(1.0), barkTex * 1.3, bk);
+#endif`)
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('dHdxy_fwd(), faceDirection', 'dHdxy_fwd() * vBark, faceDirection').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * vBark;'));
       sh.uniforms.uPhoto = this.photoU;
       sh.uniforms.uTwig = { value: twigTexture() };
+      sh.uniforms.uPatch = this.patchU;
+      sh.uniforms.uPatchTex = { value: patchTexture() };
     };
     this.bark = new THREE.Mesh(new THREE.BufferGeometry(), barkMat);
     this.addWind(barkMat, 'bark', false, false);
@@ -712,9 +793,11 @@ export class TreeView {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       const old = this.leafTex;
       this.leafTex = t;
-      leafMat.map = t; leafMat.needsUpdate = true;
-      const dm = this.needles.customDepthMaterial as THREE.MeshDepthMaterial;
-      dm.map = t; dm.needsUpdate = true;
+      if (!this.needleFoliage) {
+        leafMat.map = t; leafMat.needsUpdate = true;
+        const dm = this.needles.customDepthMaterial as THREE.MeshDepthMaterial;
+        dm.map = t; dm.needsUpdate = true;
+      }
       this.leafGrid = leafAtlasJson as unknown as typeof this.leafGrid;
       old.dispose();
       if (this.state) this.build();
@@ -1450,8 +1533,19 @@ export class TreeView {
     const nw = Math.max(0.09, this.dist * 0.0011 * Math.pow(stride, 0.4));
     const sp = speciesOf(s), leafySp = sp.kind === 'leafy';
     const style = (['pine', 'larch', 'maple', 'oak', 'birch', 'beech', 'hornbeam'] as BarkStyle[]).find((x) => x === sp.id) ?? 'pine';
+    if ((sp.kind === 'pine') !== this.needleFoliage) {
+      // borovice: jehlice s vlastní texturou a voskovým, mírně modravým leskem; listnáče: atlas listů
+      this.needleFoliage = sp.kind === 'pine';
+      if (this.needleFoliage && !this.needleTex) this.needleTex = needleTexture();
+      const fm = this.needles.material as THREE.MeshPhongMaterial, dm = this.needles.customDepthMaterial as THREE.MeshDepthMaterial;
+      fm.map = this.needleFoliage ? this.needleTex : this.leafTex;
+      dm.map = fm.map; dm.alphaTest = fm.alphaTest = this.needleFoliage ? 0 : 0.4;
+      fm.specular.set(this.needleFoliage ? 0x2c3a3a : 0x1c2a1c); fm.shininess = this.needleFoliage ? 34 : 28;
+      fm.needsUpdate = dm.needsUpdate = true;
+    }
     if (style !== this.barkStyle) {
       this.barkStyle = style;
+      this.patchU.value = style === 'birch' ? 1 : 0;
       const m = this.bark.material as THREE.MeshStandardMaterial;
       const useProcedural = () => {
         if (!this.barkCache.has(style)) this.barkCache.set(style, barkTexture(style));
@@ -1509,7 +1603,7 @@ export class TreeView {
       const ao = sh.dead ? 1 : 0.8 + 0.2 * sh.light;
       C[i * 3] = col[0] * ao; C[i * 3 + 1] = col[1] * ao; C[i * 3 + 2] = col[2] * ao;
       const ag = year - sh.bornYear;
-      BK[i] = sh.dead || ag < 2 ? 0 : leafySp ? sp.barkRough * smooth((ag - sp.barkAge * 0.4) / sp.barkAge) : smooth((ag - 1.5) / 5) * (0.6 + 0.4 * smooth(radiusOf(sh) / 1.2));
+      BK[i] = sh.dead || ag < 2 ? 0 : sp.id === 'birch' ? birchWhite(ag, sh) : leafySp ? sp.barkRough * smooth((ag - sp.barkAge * 0.4) / sp.barkAge) : smooth((ag - 1.5) / 5) * (0.6 + 0.4 * smooth(radiusOf(sh) / 1.2));
     }
     const endTan = (sh: Shoot): Vec3 => (sh.arc ? rotate(sh.dir, sh.arc.axis, sh.arc.angle) : sh.dir);
     // Nástupce vrcholu nasazený níž na seříznutém úseku (zpětný pupen, výhon z pahýlu): úsek se kreslí jen
@@ -2220,7 +2314,7 @@ export class TreeView {
           const variants = this.leafGrid.cells[cot ? 'ovate' : sp.leafShape];
           const cell = variants[Math.floor(rnd(sh.id, k, 25) * variants.length) % variants.length];
           const GC = this.leafGrid.cols, GR = this.leafGrid.rows;
-          const pet = L * 0.2;
+          const pet = L * (LEAF_HANG[sp.id]?.pet ?? 0.2);
           // čepel = 2 × 2 políčka; každý list je jinak natočený kolem řapíku, jinak prohnutý a zrcadlený
           {
             // řapík: úzký proužek od větvičky k čepeli (bílá buňka atlasu)
@@ -2288,7 +2382,7 @@ export class TreeView {
             const rx = tuft && !cur ? d[0] * c3 + (u[0] * -spn + w[0] * cp) * s3 : u[0] * cp + w[0] * spn;
             const ry = tuft && !cur ? d[1] * c3 + (u[1] * -spn + w[1] * cp) * s3 : u[1] * cp + w[1] * spn;
             const rz = tuft && !cur ? d[2] * c3 + (u[2] * -spn + w[2] * cp) * s3 : u[2] * cp + w[2] * spn;
-            const ld = nrm(ax0 * ca + rx * sa, ay0 * ca + ry * sa - (tuft ? 0.05 : flat ? 0.1 : 0.22), az0 * ca + rz * sa);
+            const ld = nrm(ax0 * ca + rx * sa, ay0 * ca + ry * sa - (tuft ? 0.05 : flat ? 0.1 : LEAF_HANG[sp.id]?.droop ?? 0.22), az0 * ca + rz * sa);
             emit(cx, cy, cz, ld, L0 * (tuft ? 0.85 + 0.3 * rnd(sh.id, k * 7 + q, 13) : 0.62 + 0.55 * rnd(sh.id, k * 7 + q, 13)), k * 5 + q);
           }
         }
@@ -2301,13 +2395,14 @@ export class TreeView {
       const cnt = sh.needleCount;
       const fasc = sh.kind === 'shoot';
       const perF = fasc ? 2 : 1;
-      nb.reserve(Math.ceil(cnt / stride + 1) * perF * 7, Math.ceil(cnt / stride + 1) * perF * 30);
+      nb.reserve(Math.ceil(cnt / stride + 1) * perF * 9, Math.ceil(cnt / stride + 1) * perF * 42);
+      // barva jehlic: borovice lesní je sivě modrozelená (ojíněná), letošní jehlice zprvu světle žlutozelené
       let cr: number, cg: number, cb: number;
-      if (sh.kind === 'hypocotyl') { cr = 0.42; cg = 0.6; cb = 0.3; }
-      else if (sh.kind === 'epicotyl') { cr = 0.33; cg = 0.53; cb = 0.38; }
-      else if (age === 0) { const k = g; cr = 0.56 - 0.2 * k; cg = 0.76 - 0.16 * k; cb = 0.34 - 0.02 * k; }
-      else if (age === 1) { cr = 0.31; cg = 0.55; cb = 0.38; }
-      else { cr = 0.27; cg = 0.48; cb = 0.35; }
+      if (sh.kind === 'hypocotyl') { cr = 0.44; cg = 0.6; cb = 0.34; }
+      else if (sh.kind === 'epicotyl') { cr = 0.36; cg = 0.52; cb = 0.42; }
+      else if (age === 0) { const k = g; cr = 0.62 - 0.24 * k; cg = 0.76 - 0.22 * k; cb = 0.38 + 0.04 * k; }
+      else if (age === 1) { cr = 0.36; cg = 0.53; cb = 0.43; }
+      else { cr = 0.32; cg = 0.47; cb = 0.4; }
       const nao = 0.6 + 0.4 * sh.light;
       const dying = sh.needleLive < 1 && shedSeason;
       const bare = fasc ? (sh.split ? 0.02 : P.bareBase) : sh.kind === 'hypocotyl' ? 1 : 0.05;
@@ -2336,31 +2431,45 @@ export class TreeView {
         const N = nrm(rx * 0.7 + d[0] * 0.2, ry * 0.7 + d[1] * 0.2 + 0.65, rz * 0.7 + d[2] * 0.2);
         const fs = fasc ? Math.min(0.2, 0.45 / Math.max(L, 0.1)) : 0; // pochva svazečku u báze
         for (let q = 0; q < perF; q++) {
-          const sgn = perF === 1 ? 0 : q === 0 ? -0.1 : 0.1;
-          const nx = d[0] * ca + rx * sa + tx * sgn, ny = d[1] * ca + ry * sa + ty * sgn - 0.06, nz = d[2] * ca + rz * sa + tz * sgn;
+          // dvě jehlice svazečku se od pochvy rozevírají do úzkého V
+          const sgn = perF === 1 ? 0 : q === 0 ? -0.17 : 0.17;
+          const n = nrm(d[0] * ca + rx * sa + tx * sgn, d[1] * ca + ry * sa + ty * sgn - 0.06, d[2] * ca + rz * sa + tz * sgn);
+          // jehlice je lehce prohnutá (k ose výhonu) a stočená kolem své osy – v protisvětle se pak
+          // každá leskne jinde a z dálky nepůsobí jako ploché pásky
+          const dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+          let bx = d[0] - n[0] * dn, by = d[1] - n[1] * dn + 0.25, bz = d[2] - n[2] * dn;
+          const bl = Math.hypot(bx, by, bz) || 1; bx /= bl; by /= bl; bz /= bl;
+          const bend = L * (0.05 + 0.1 * rnd(sh.id, k, 16 + q));
+          const qn = nrm(n[1] * tz - n[2] * ty, n[2] * tx - n[0] * tz, n[0] * ty - n[1] * tx); // kolmo na jehlici i na šířku
+          const tw0 = (rnd(sh.id, k, 18 + q) - 0.5) * 1.2, tw = (q === 0 ? 1 : -1) * (0.8 + 1.1 * rnd(sh.id, k, 20 + q));
           // každá jehlice má trochu jinou normálu – v protisvětle se pak lesknou jednotlivě
           const jn = (rnd(sh.id, k, 14 + q) - 0.5) * 0.9;
           const M = nrm(N[0] + tx * jn, N[1] + ty * jn, N[2] + tz * jn);
           const hw = nw * 0.5;
+          const pAt = (f: number): Vec3 => { const o = bend * f * f; return [px + n[0] * L * f + bx * o, py + n[1] * L * f + by * o, pz + n[2] * L * f + bz * o]; };
           const ring = (f: number, wd: number, cr2: number, cg2: number, cb2: number) => {
-            const qx = px + nx * L * f, qy = py + ny * L * f, qz = pz + nz * L * f;
-            const i0 = nb.v(qx - tx * hw * wd, qy - ty * hw * wd, qz - tz * hw * wd, M[0], M[1], M[2], cr2, cg2, cb2);
-            nb.t(0, 0, f);
-            nb.v(qx + tx * hw * wd, qy + ty * hw * wd, qz + tz * hw * wd, M[0], M[1], M[2], cr2, cg2, cb2);
-            nb.t(0, 0, f);
+            const [qx, qy, qz] = pAt(f);
+            const an = tw0 + tw * f, c = Math.cos(an), sn = Math.sin(an);
+            const wx = (tx * c + qn[0] * sn) * hw * wd, wy = (ty * c + qn[1] * sn) * hw * wd, wz = (tz * c + qn[2] * sn) * hw * wd;
+            const i0 = nb.v(qx - wx, qy - wy, qz - wz, M[0], M[1], M[2], cr2, cg2, cb2);
+            nb.t(0, f, f);
+            nb.v(qx + wx, qy + wy, qz + wz, M[0], M[1], M[2], cr2, cg2, cb2);
+            nb.t(1, f, f);
             return i0;
           };
           const sheath = fs > 0 && !yellow;
           const r0 = ring(0, 1, sheath ? 0.5 * nao : r * 0.7, sheath ? 0.4 * nao : gg * 0.7, sheath ? 0.27 * nao : b * 0.7);
-          const r1 = ring(fs || 0.12, 1, r * 0.72, gg * 0.72, b * 0.72);
-          const r2 = ring(0.74, 0.85, r * 1.05, gg * 1.05, b * 1.05);
-          const tp = nb.v(px + nx * L, py + ny * L, pz + nz * L, M[0], M[1], M[2], r * 1.2, gg * 1.2, b * 1.12);
-          nb.t(0, 0, 1);
-          for (const [p0, p1] of [[r0, r1], [r1, r2]]) {
+          const r1 = ring(fs || 0.1, 1, r * 0.78, gg * 0.78, b * 0.78);
+          const r2 = ring(0.42, 1, r, gg, b);
+          const r3 = ring(0.78, 0.8, r * 1.1, gg * 1.1, b * 1.08);
+          const [ex, ey, ez] = pAt(1);
+          const tp = nb.v(ex, ey, ez, M[0], M[1], M[2], r * 1.2, gg * 1.18, b * 1.1);
+          nb.t(0.5, 1, 1);
+          for (const [p0, p1] of [[r0, r1], [r1, r2], [r2, r3]]) {
             nb.tri(p0, p0 + 1, p1 + 1); nb.tri(p0, p1 + 1, p1);
             nb.tri(p0, p1 + 1, p0 + 1); nb.tri(p0, p1, p1 + 1);
           }
-          nb.tri(r2, r2 + 1, tp); nb.tri(r2, tp, r2 + 1);
+          nb.tri(r3, r3 + 1, tp); nb.tri(r3, tp, r3 + 1);
         }
       }
     }
@@ -2453,10 +2562,10 @@ export class TreeView {
     this.potGroup.position.x = ox; this.potGroup.position.z = oz;
     this.placeWeeds(s);
     this.table.position.x = ox; this.table.position.z = oz;
-    // podložka musí pojmout nádobu i stín stromu
+    // pracovní stůl má pevnou velikost (110 × 68 cm), se stromem neroste; zvětší se jen pod opravdu velkou nádobou
     const ps = potById(this.potOverride ?? s.potId);
     {
-      const wdt = Math.max(Math.max(ps.a, ps.b) * 3.4, H * 1.9, 40), dep = wdt * 0.62, th = Math.max(2, wdt * 0.035);
+      const wdt = Math.max(TABLE_W, Math.max(ps.a, ps.b) * 2.2), dep = wdt * 0.62, th = 3.8;
       this.table.scale.set(wdt, th, dep);
       this.table.position.y = this.tableTop - th / 2;
       // nářadí leží vpředu na stole: nůžky vlevo, drát vpravo; velikost podle stolu
