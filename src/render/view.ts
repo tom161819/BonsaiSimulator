@@ -777,9 +777,15 @@ export class TreeView {
    *  Fotí se jako na výstavě: úzkým objektivem (12°) skoro z úrovně misky, takže miska je vidět jen mírně shora
    *  (asi 10°) – stejně jako stojan, na kterém ve sbírce stojí. */
   capture(w = 360, h = 440): string {
+    const f = this.captureFrames([this.theta], w, h)[0];
+    return f ? f.toDataURL('image/png') : '';
+  }
+  /** Stejný portrét z několika směrů (úhly theta v radiánech) – pro otáčení stromu ve sbírce a na výstavě.
+   *  Záběr (vzdálenost, výška) je pro všechny stejný, takže miska zůstává na místě. Vrací plátna w × h. */
+  captureFrames(thetas: number[], w = 360, h = 440): HTMLCanvasElement[] {
     const s = this.state;
-    if (!s) return '';
-    const keep = { target: this.target.clone(), dist: this.dist, phi: this.phi, auto: this.auto, pr: this.renderer.getPixelRatio(), fov: this.camera.fov };
+    if (!s) return [];
+    const keep = { target: this.target.clone(), dist: this.dist, phi: this.phi, theta: this.theta, auto: this.auto, pr: this.renderer.getPixelRatio(), fov: this.camera.fov };
     this.camera.fov = 12;
     const hidden = [this.hi, this.marker, this.pivotMark, this.wireLines, this.wireDots, this.table, this.backdrop, this.toolScissors, this.toolWire].filter((o) => o.visible);
     for (const o of hidden) o.visible = false;
@@ -801,14 +807,22 @@ export class TreeView {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.updateCamera();
-    this.renderer.render(this.scene, this.camera);
-    const url = this.canvas.toDataURL('image/png');
+    const out: HTMLCanvasElement[] = [];
+    for (const th of thetas) {
+      this.theta = th;
+      this.updateCamera();
+      // stín se počítá jen při změně stromu; při otáčení kolem stromu zůstává stejný (slunce je pevné)
+      this.renderer.render(this.scene, this.camera);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d')!.drawImage(this.canvas, 0, 0);
+      out.push(c);
+    }
     for (const o of hidden) o.visible = true;
-    this.target.copy(keep.target); this.dist = keep.dist; this.phi = keep.phi; this.auto = keep.auto; this.camera.fov = keep.fov;
+    this.target.copy(keep.target); this.dist = keep.dist; this.phi = keep.phi; this.theta = keep.theta; this.auto = keep.auto; this.camera.fov = keep.fov;
     this.renderer.setPixelRatio(keep.pr);
     this.resize();
-    return url;
+    return out;
   }
   /** Pohled zepředu (osa Z míří k pozorovateli) – vůči němu se zadává náklon při přesazení. */
   front() { this.theta = 0; this.phi = 1.3; this.auto = true; this.needsRender = true; }

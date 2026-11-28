@@ -214,7 +214,16 @@
   .expoTree img { width: min(100%, 420px); height: min(52vh, 480px); object-fit: contain; object-position: bottom; display: block; position: relative; z-index: 1; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.25)); }
   .expoTree img.loading { opacity: 0.35; }
   /* výstava: stejný stojan a stůl s látkou jako ve sbírce, jen větší */
-  .expoTree { --clothTop: 44px; --drape: 64px; width: 100%; }
+  .expoTree { --clothTop: 44px; --drape: 64px; width: 100%; position: relative; }
+  /* otáčení stromu tažením: hotové snímky se kreslí do plátna přes obrázek */
+  .spinnable { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .spinnable:active { cursor: grabbing; }
+  .spinCv { position: absolute; z-index: 3; pointer-events: none; }
+  .spinBusy::before { content: ''; position: absolute; z-index: 5; left: 50%; top: 42%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--fg) 25%, transparent); border-top-color: var(--accent); animation: spinRot .8s linear infinite; }
+  @keyframes spinRot { to { transform: rotate(360deg); } }
+  .bCards .card .pickView { min-height: 26px; padding: 3px 8px; font-size: 11.5px; border-color: var(--accent); }
+  .bCards .card .pickView[hidden] { display: none; }
   .expoTree img { margin-bottom: var(--sink, -7px); z-index: 3; }
   .expoTree .stand { margin-bottom: calc(var(--clothTop) * -0.62); z-index: 2; }
   .expoTree .stand .sTop { height: var(--topH, 15px); } .expoTree .stand .sFront { height: 19px; } .expoTree .stand .sFeet { height: 10px; }

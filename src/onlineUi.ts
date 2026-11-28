@@ -16,6 +16,8 @@ export interface OnlineDeps {
   uploadLocal(): Promise<number>;
   /** přenos sbírky kódem: export ze stránky bez serveru (např. claude.ai), import do účtu na webu */
   openTransfer(mode: 'export' | 'import'): void;
+  /** otáčení stromu tažením (výstava) */
+  attachSpin(box: HTMLElement, img: HTMLImageElement, key: () => string | null, rec: () => Promise<{ seed: number; actions: Action[]; day: number; rules: number; species: string } | null>): { reset(): void };
   /** po přihlášení / odhlášení: sbírka se překreslí z účtu nebo z prohlížeče */
   userChanged(u: OnlineUser | null): void;
   pause(): void;
@@ -195,6 +197,7 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
   let mine: Record<string, number> = {};
   let idx = 0, curId: string | null = null;
   const thumbs = new Map<string, string | null>();
+  const expoSpin = deps.attachSpin($('expoImg').parentElement!, $<HTMLImageElement>('expoImg'), () => (curId ? `expo:${curId}` : null), async () => (curId && backend ? backend.treeData(curId) : null));
   let armed = 0;
 
   function openExpo(focusId: string | null = null) {
@@ -248,6 +251,7 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
     idx = (idx + list.length) % list.length;
     const x = list[idx];
     curId = x.id;
+    expoSpin.reset();
     armed = 0;
     $('expoOpen').textContent = _t("Prohlédnout ve hře");
     $('expoPos').textContent = `${idx + 1} / ${list.length}`;
