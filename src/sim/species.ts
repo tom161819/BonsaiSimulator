@@ -115,7 +115,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
     care: _t("Řezat v listu, ne v předjaří (silně slzí). Větvičky po řezu rády zasychají a ze starého dřeva obráží špatně – nejtěžší druh ve hře."),
     flushGdd: 70, elongSpanGdd: 1100, colorDoy: 275, fallDoy: 302,
     internode: 2.6, phyllotaxis: 'spiral', branchAngle: 0.8, lambdaLateral: 0.3, maxLaterals: 6, lateralRatio: 0.55, apicalUp: 0.4, sag: 3,
-    leafShape: 'delta', leafLen: 5, leafWidth: 0.78, leafUnits: 1.3, spurYears: 5, leafColor: [0.3, 0.52, 0.2], springColor: [0.38, 0.53, 0.18], autumnColor: [0.92, 0.78, 0.2],
+    leafShape: 'delta', leafLen: 5, leafWidth: 0.72, leafUnits: 1.3, spurYears: 5, leafColor: [0.27, 0.47, 0.19], springColor: [0.38, 0.53, 0.18], autumnColor: [0.92, 0.78, 0.2],
     growthPerFoliage: 5.4, juvenile: 4, thicken: 0.35, lightDeath: 0.12, epicormic: 0.25, backbud: 0.35, reflush: 0.5, dieback: 0.22, maxLeader: 85, twig0: 0.04, twigPerLen: 0.0035,
     twigColor: [0.42, 0.26, 0.2], barkColor: [0.9, 0.89, 0.85], oldBarkColor: [0.86, 0.85, 0.82], barkRough: 1, barkAge: 7,
     budColor: [0.45, 0.33, 0.2], budLen: 0.35, budFat: 0.3, cotyledonLen: 0.6, hypocotylLen: 1.5, epicotylLen: 8 }),

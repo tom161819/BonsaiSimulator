@@ -23,7 +23,7 @@ Každý list je oříznutý na čepel, roztažený na políčko a barevně znorm
 | ovate | habr (a dělohy semenáčků) | LeafSet014 |
 | beech | buk | LeafSet024 |
 | lobed | dub | LeafSet016 |
-| delta | bříza | LeafSet004 |
+| delta | bříza | LeafSet014 (listy habru přetvarované do kosníkovitého obrysu břízy skriptem `scripts/assets/birch_leaf.py`) |
 | palmate | javor babyka | LeafSet010 |
 
 # Substrát

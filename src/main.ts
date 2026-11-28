@@ -457,6 +457,7 @@ function refresh() {
     const al = $('potAlert');
     const show = s.rules >= 9 && pst >= 2 && !repotOpen; // plná nádoba (stav 1) má jen tichou nápovědu – u bonsají je to běžný stav
     al.hidden = !show;
+    $('repotBtn').classList.toggle('due', show);
     if (show) {
       al.className = pst === 3 ? 'danger' : '';
       const head = pst === 3 ? _t("Strom chřadne – přesaďte ho a zkraťte kořeny") : _t("Je nutné přesadit a zkrátit kořeny");
@@ -481,6 +482,7 @@ function refresh() {
   $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
   slider.value = String(s.day);
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+  $('toolPanel').dataset.tool = tool;
   if (repotOpen) updateRepot();
   $('wireOpts').hidden = tool !== 'wire';
   $('cutOpts').hidden = tool !== 'cut';
@@ -497,9 +499,10 @@ function refresh() {
     const leafOk = pine || (speciesOf(s).kind === 'leafy' && s.rules >= 10);
     const lb = $<HTMLButtonElement>('tool-leaf');
     lb.disabled = !leafOk;
-    lb.textContent = pine ? _t("Svíčky") : _t("Listy");
+    lb.querySelector('.tLabel')!.textContent = pine ? _t("Svíčky") : _t("Listy");
+    lb.dataset.pine = String(pine);
     lb.title = pine ? _t("Zaštipování svíček: zkracuje jen letošní rostoucí výhony, větví se nedotkne") : leafOk ? _t("Prosvětlování: odstraňuje listy, dřevo ani pupeny se nedotkne") : _t("Odstraňování listů je až v pravidlech v10");
-    if (!leafOk && tool === 'leaf') { tool = 'cut'; for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool)); $('cutOpts').hidden = false; }
+    if (!leafOk && tool === 'leaf') { tool = 'cut'; for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool)); $('toolPanel').dataset.tool = tool; $('cutOpts').hidden = false; }
     $('leafOpts').hidden = tool !== 'leaf' || pine;
     $('candleOpts').hidden = tool !== 'leaf' || !pine;
     keyHints?.show(tool, leafOk, pine);
@@ -951,9 +954,22 @@ function applyUiScale() {
     for (const b of $('setTable').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.id === settings.table));
   };
   for (const b of $('setQuality').querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => { settings.quality = b.dataset.q as Quality; view.setQuality(settings.quality); save(); };
-  // posuvník velikosti: náhled během tažení, uloží se po puštění
-  $<HTMLInputElement>('setScale').oninput = (e) => { settings.uiScale = Number((e.target as HTMLInputElement).value); applyUiScale(); place(); };
-  $<HTMLInputElement>('setScale').onchange = () => { save(); place(); };
+  // posuvník velikosti: hra se zvětšuje už během tažení, uloží se po puštění. Panel Nastavení (s posuvníkem) se
+  // během tažení nezvětšuje ani neposouvá – jinak by posuvník ujel zpod kurzoru a hodnota skákala tam a zpět
+  {
+    const scale = $<HTMLInputElement>('setScale');
+    let frozen = false, raf = 0;
+    const flush = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } applyUiScale(); };
+    const unfreeze = () => { if (!frozen) return; frozen = false; flush(); panel.style.zoom = ''; place(); };
+    scale.oninput = () => {
+      if (!frozen) { frozen = true; panel.style.zoom = String(uiZoom()); }
+      settings.uiScale = Number(scale.value);
+      $('setScaleV').textContent = `${settings.uiScale} %`;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; applyUiScale(); });
+    };
+    scale.onchange = () => { save(); unfreeze(); };
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) scale.addEventListener(ev, unfreeze);
+  }
   $<HTMLInputElement>('setShadows').onchange = (e) => { settings.shadows = (e.target as HTMLInputElement).checked; view.setShadows(settings.shadows); save(); };
   $<HTMLInputElement>('setKeys').onchange = (e) => { settings.keys = (e.target as HTMLInputElement).checked; $('keys').classList.toggle('off', !settings.keys); save(); };
   $<HTMLInputElement>('setProps').onchange = (e) => { settings.props = (e.target as HTMLInputElement).checked; view.setProps(settings.props); save(); };
@@ -1365,7 +1381,7 @@ async function renderShelf() {
 
 // ---- náhledy stromů: verze pohledu (v2 = úzký objektiv z úrovně misky, sedí se stojanem ve sbírce).
 // Starší náhledy se ze záznamu stromu přefotí a uloží; značka verze je parametr v adrese obrázku (data:image/…;v=2;…).
-const THUMB_V = 2;
+const THUMB_V = 3; // 3: nové jehličí borovice, listy a kůra břízy
 const thumbCurrent = (u: string | null | undefined) => !!u && u.startsWith('data:') && u.slice(0, 40).includes(`;v=${THUMB_V};`);
 /** úhel pohledu, ze kterého je portrét vyfocený (parametr ;th= v adrese obrázku), nebo null */
 const thumbTheta = (u: string | null | undefined) => { const m = u?.slice(0, 90).match(/;th=(-?\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
@@ -1890,6 +1906,7 @@ function updateRepot() {
 function closeRepot() {
   for (const pk of [pkTrain, pkVol, pkShape, pkGlaze, pkMoss]) pk.close();
   repotOpen = false;
+  $('repotBtn').setAttribute('aria-pressed', 'false');
   rHover = rGlazeHover = rMossHover = null;
   $('repot').hidden = true;
   view.previewRotation(0, 0, 0);
@@ -1902,6 +1919,7 @@ $('potAlert').onclick = () => { if (!repotOpen) $('repotBtn').click(); };
 $('repotBtn').onclick = () => {
   if (repotOpen) { closeRepot(); return; }
   repotOpen = true; playing = false;
+  $('repotBtn').setAttribute('aria-pressed', 'true');
   rPot = tl.state.potId;
   rHover = rGlazeHover = rMossHover = null;
   rIn('rPrune').value = tl.state.pot === 'ground' || tl.state.stage === 'seed' ? '0' : '30';
