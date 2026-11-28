@@ -457,6 +457,7 @@ function refresh() {
     const al = $('potAlert');
     const show = s.rules >= 9 && pst >= 2 && !repotOpen; // plná nádoba (stav 1) má jen tichou nápovědu – u bonsají je to běžný stav
     al.hidden = !show;
+    $('repotBtn').classList.toggle('due', show);
     if (show) {
       al.className = pst === 3 ? 'danger' : '';
       const head = pst === 3 ? _t("Strom chřadne – přesaďte ho a zkraťte kořeny") : _t("Je nutné přesadit a zkrátit kořeny");
@@ -481,6 +482,7 @@ function refresh() {
   $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
   slider.value = String(s.day);
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+  $('toolPanel').dataset.tool = tool;
   if (repotOpen) updateRepot();
   $('wireOpts').hidden = tool !== 'wire';
   $('cutOpts').hidden = tool !== 'cut';
@@ -497,9 +499,10 @@ function refresh() {
     const leafOk = pine || (speciesOf(s).kind === 'leafy' && s.rules >= 10);
     const lb = $<HTMLButtonElement>('tool-leaf');
     lb.disabled = !leafOk;
-    lb.textContent = pine ? _t("Svíčky") : _t("Listy");
+    lb.querySelector('.tLabel')!.textContent = pine ? _t("Svíčky") : _t("Listy");
+    lb.dataset.pine = String(pine);
     lb.title = pine ? _t("Zaštipování svíček: zkracuje jen letošní rostoucí výhony, větví se nedotkne") : leafOk ? _t("Prosvětlování: odstraňuje listy, dřevo ani pupeny se nedotkne") : _t("Odstraňování listů je až v pravidlech v10");
-    if (!leafOk && tool === 'leaf') { tool = 'cut'; for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool)); $('cutOpts').hidden = false; }
+    if (!leafOk && tool === 'leaf') { tool = 'cut'; for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool)); $('toolPanel').dataset.tool = tool; $('cutOpts').hidden = false; }
     $('leafOpts').hidden = tool !== 'leaf' || pine;
     $('candleOpts').hidden = tool !== 'leaf' || !pine;
     keyHints?.show(tool, leafOk, pine);
@@ -1890,6 +1893,7 @@ function updateRepot() {
 function closeRepot() {
   for (const pk of [pkTrain, pkVol, pkShape, pkGlaze, pkMoss]) pk.close();
   repotOpen = false;
+  $('repotBtn').setAttribute('aria-pressed', 'false');
   rHover = rGlazeHover = rMossHover = null;
   $('repot').hidden = true;
   view.previewRotation(0, 0, 0);
@@ -1902,6 +1906,7 @@ $('potAlert').onclick = () => { if (!repotOpen) $('repotBtn').click(); };
 $('repotBtn').onclick = () => {
   if (repotOpen) { closeRepot(); return; }
   repotOpen = true; playing = false;
+  $('repotBtn').setAttribute('aria-pressed', 'true');
   rPot = tl.state.potId;
   rHover = rGlazeHover = rMossHover = null;
   rIn('rPrune').value = tl.state.pot === 'ground' || tl.state.stage === 'seed' ? '0' : '30';

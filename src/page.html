@@ -105,9 +105,98 @@
   .seg { display: flex; } .seg button { border-radius: 0; flex: 1; padding-inline: 6px; }
   .seg button:first-child { border-radius: 7px 0 0 7px; } .seg button:last-child { border-radius: 0 7px 7px 0; }
   .seg button + button { border-left: 0; }
-  #wireOpts label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  /* panel Nástroj: dlaždice nástrojů (barvy jako v nápovědě ovládání), volby zvoleného nástroje, výrazné akce se stromem */
+  #toolPanel { --c-cut: #e5482f; --c-bud: #d6456f; --c-leaf: #2fa860; --c-wire: #d98324; --tc: var(--c-cut); }
+  #toolPanel[data-tool="bud"] { --tc: var(--c-bud); } #toolPanel[data-tool="leaf"] { --tc: var(--c-leaf); } #toolPanel[data-tool="wire"] { --tc: var(--c-wire); }
+  #toolPanel svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #toolPanel svg .fill { fill: currentColor; fill-opacity: 0.22; }
+  #toolPanel svg .ghost { opacity: 0.35; stroke-width: 2.8; }
+  #toolPanel kbd { font: 600 10px/1 var(--body); color: var(--muted); padding: 3px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel-solid); }
+  .toolGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .toolTile {
+    --tc: var(--c-cut); position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 10px 0 7px; min-height: 0; border-radius: 9px; background: color-mix(in srgb, var(--fg) 4%, transparent);
+    transition: background .18s, border-color .18s, box-shadow .18s;
+  }
+  #tool-bud { --tc: var(--c-bud); } #tool-leaf { --tc: var(--c-leaf); } #tool-wire { --tc: var(--c-wire); }
+  #toolPanel .toolTile svg { width: 25px; height: 25px; color: color-mix(in srgb, var(--tc) 70%, var(--muted)); transition: color .18s, transform .18s; }
+  .toolTile .tLabel { font-size: 11.5px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 2px; }
+  #toolPanel .toolTile kbd { position: absolute; top: 3px; right: 3px; font-size: 9px; padding: 2px 3px; border-bottom-width: 1px; opacity: 0.75; }
+  .toolTile:hover:not(:disabled) { border-color: var(--tc); }
+  #toolPanel .toolTile:hover:not(:disabled) svg { color: var(--tc); transform: translateY(-1px); }
+  .toolTile[aria-pressed="true"] { background: color-mix(in srgb, var(--tc) 20%, transparent); color: var(--fg); border-color: var(--tc); box-shadow: inset 0 0 0 1px var(--tc); }
+  #toolPanel .toolTile[aria-pressed="true"] svg { color: var(--tc); }
+  #toolPanel .toolTile[aria-pressed="true"] kbd { color: #fff; background: var(--tc); border-color: var(--tc); opacity: 1; }
+  #tool-leaf .icCandle, #tool-leaf[data-pine="true"] .icLeaf { display: none; }
+  #tool-leaf[data-pine="true"] .icCandle { display: block; }
+  /* volby zvoleného nástroje: podbarvené jeho barvou; když nástroj žádné volby nemá, rámeček zmizí */
+  .toolOpts {
+    margin-top: 8px; padding: 9px 10px 10px; border-radius: 9px; position: relative;
+    background: color-mix(in srgb, var(--tc) 8%, transparent); border: 1px solid color-mix(in srgb, var(--tc) 30%, var(--line));
+    transition: background .25s, border-color .25s;
+  }
+  .toolOpts:not(:has(> div:not([hidden]))) { display: none; }
+  .toolOpts > div:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+  .toolOpts button { width: 100%; background: color-mix(in srgb, var(--panel-solid) 75%, transparent); }
+  .toolOpts button:hover:not(:disabled) { border-color: var(--tc); }
+  .toolOpts .hint { margin: 0; padding-left: 19px; position: relative; font-size: 11.5px; line-height: 1.4; }
+  .toolOpts .hint::before {
+    content: 'i'; position: absolute; left: 0; top: 1px; width: 12px; height: 12px; border-radius: 50%;
+    border: 1px solid currentColor; font: italic 700 8.5px/12px Georgia, serif; text-align: center; opacity: 0.8;
+  }
+  #wireOpts label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
   #wireOpts output { color: var(--fg); }
-  #wireOpts input { width: 100%; margin: 0; accent-color: var(--accent); }
+  #wireOpts input { width: 100%; margin: 0 0 2px; accent-color: var(--tc); }
+  #toolPanel .secHead { display: flex; align-items: center; gap: 8px; margin: 14px 0 7px; }
+  #toolPanel .secHead::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  /* Přesadit: hlavní akce panelu */
+  .bigAct {
+    width: 100%; display: flex; align-items: center; gap: 11px; text-align: left; padding: 9px 12px 9px 10px; border-radius: 10px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, transparent), color-mix(in srgb, var(--accent) 12%, transparent));
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent); transition: background .18s, border-color .18s, box-shadow .18s;
+  }
+  #toolPanel .bigAct svg { width: 32px; height: 32px; color: var(--accent); }
+  .bigAct span { min-width: 0; }
+  .bigAct b { display: block; font: 600 15px/1.2 var(--display); letter-spacing: -0.01em; }
+  .bigAct small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .bigAct:hover { background: color-mix(in srgb, var(--accent) 34%, transparent); border-color: var(--accent); }
+  .bigAct[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+  #toolPanel .bigAct[aria-pressed="true"] svg, .bigAct[aria-pressed="true"] small { color: inherit; }
+  .bigAct.due { border-color: var(--hl); animation: due 2.4s ease-in-out infinite; }
+  #toolPanel .bigAct.due svg { color: var(--hl); }
+  @keyframes due { 0%, 100% { box-shadow: 0 0 0 0 var(--hl-bg); } 50% { box-shadow: 0 0 0 5px var(--hl-bg); } }
+  .actGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 6px; }
+  .act { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 6px; min-width: 0; font-size: 12.5px; }
+  .act.wide { grid-column: 1 / -1; justify-content: flex-start; padding-left: 10px; }
+  .act span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #toolPanel .act svg { width: 17px; height: 17px; color: var(--muted); transition: color .18s; }
+  #toolPanel .act:hover:not(:disabled) svg { color: var(--accent); }
+  #toolPanel .act[aria-pressed="true"] svg { color: inherit; }
+  .act kbd { margin-left: auto; }
+  .panelFoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--line); }
+  button.quiet { display: inline-flex; align-items: center; gap: 6px; border-color: transparent; background: none; color: var(--muted); padding: 4px 7px; min-height: 28px; font-size: 12.5px; margin-left: -5px; }
+  button.quiet + button.quiet { margin-left: 0; margin-right: -5px; }
+  button.quiet:hover { color: var(--fg); border-color: transparent; background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  #toolPanel button.quiet svg { width: 16px; height: 16px; }
+  @media (prefers-reduced-motion: reduce) { .bigAct.due { animation: none; box-shadow: 0 0 0 3px var(--hl-bg); } }
+  /* dotykové ovládání nemá klávesy 1–4 ani Ctrl+Z */
+  @media (pointer: coarse) { #toolPanel kbd { display: none; } }
+  /* telefon: panel co nejnižší, ať je vidět strom; nápovědy a popisky ukáže až tlačítko Více */
+  @media (max-width: 760px) {
+    #toolPanel > h2 { display: none; }
+    .toolTile { flex-direction: row; justify-content: center; gap: 5px; padding: 7px 2px; }
+    #toolPanel .toolTile svg { width: 19px; height: 19px; }
+    .toolOpts { margin-top: 6px; padding: 7px 8px; }
+    .toolOpts .hint, .bigAct small { display: none; }
+    body.more .toolOpts .hint, body.more .bigAct small { display: block; }
+    .bigAct { margin-top: 6px; padding: 7px 10px; }
+    #toolPanel .bigAct svg { width: 24px; height: 24px; }
+    .actGrid { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .act.wide { grid-column: auto; justify-content: center; padding-left: 6px; }
+    #center span, #wind span { display: none; }
+    #center, #wind { padding-inline: 14px; }
+    .panelFoot { margin-top: 6px; padding-top: 4px; }
+  }
   #repot { display: flex; flex-direction: column; gap: 4px; }
   #repot label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   #repot output { color: var(--fg); font-variant-numeric: tabular-nums; }
@@ -560,46 +649,79 @@
     <ol id="phaseList"></ol>
   </div>
   <div id="right">
-    <div class="panel">
+    <div class="panel" id="toolPanel">
       <h2>Nástroj</h2>
-      <div class="seg" id="toolSeg">
-        <button id="tool-cut" data-tool="cut">Nůžky</button>
-        <button id="tool-bud" data-tool="bud" title="Pinzeta na vyštipování pupenů: kliknutí zasáhne jen pupeny, větve zůstanou nedotčené">Pinzeta</button>
-        <button id="tool-leaf" data-tool="leaf" title="Prosvětlování: odstraňuje listy, dřevo ani pupeny se nedotkne">Listy</button>
-        <button id="tool-wire" data-tool="wire">Drát</button>
+      <div class="toolGrid" id="toolSeg" role="group" aria-label="Nástroj">
+        <button id="tool-cut" class="toolTile" data-tool="cut" title="Nůžky: řez větví, výhonů a suchého dřeva">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.2" cy="6.8" r="2.7"/><circle cx="6.2" cy="17.2" r="2.7"/><path d="M8.4 8.4 20 16.6M8.4 15.6 20 7.4"/></svg>
+          <span class="tLabel">Nůžky</span><kbd>1</kbd>
+        </button>
+        <button id="tool-bud" class="toolTile" data-tool="bud" title="Pinzeta na vyštipování pupenů: kliknutí zasáhne jen pupeny, větve zůstanou nedotčené">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 3.8 5.4 14.6l-.7 2.9M20.2 3.8 9.6 18.8l-2.7 1"/><circle cx="4.4" cy="19.8" r="1.2"/></svg>
+          <span class="tLabel">Pinzeta</span><kbd>2</kbd>
+        </button>
+        <button id="tool-leaf" class="toolTile" data-tool="leaf" title="Prosvětlování: odstraňuje listy, dřevo ani pupeny se nedotkne">
+          <svg class="icLeaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5C4.5 10.5 10 4.5 19.5 4.5c0 9.5-6 15-15 15ZM4.5 19.5l8.5-8.5"/></svg>
+          <svg class="icCandle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V12.5M12 2.8c2 2.4 2 6.7 0 9.7-2-3-2-7.3 0-9.7ZM12 15.5l-5-3.2M12 15.5l5-3.2M12 19l-6-2.6M12 19l6-2.6"/></svg>
+          <span class="tLabel">Listy</span><kbd>3</kbd>
+        </button>
+        <button id="tool-wire" class="toolTile" data-tool="wire" title="Drát: tažením ohnete větev, drát ji v novém tvaru udrží">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ghost" d="M3.5 20.5 20.5 3.5"/><path d="M6.6 13.6l2.8 6.2M9.9 10.3l2.8 6.2M13.2 7l2.8 6.2M16.5 3.7l2.8 6.2"/></svg>
+          <span class="tLabel">Drát</span><kbd>4</kbd>
+        </button>
       </div>
-      <div id="cutOpts">
-        <button id="cleanDead" style="margin-top:8px;width:100%">Odstranit suché větve</button>
-        <p class="hint">Ctrl + klik: celá větev až k rozvětvení. Shift + tažení: řez podle linie.</p>
+      <div class="toolOpts" id="toolOpts">
+        <div id="cutOpts">
+          <button id="cleanDead">Odstranit suché větve</button>
+          <p class="hint">Ctrl + klik: celá větev až k rozvětvení. Shift + tažení: řez podle linie.</p>
+        </div>
+        <div id="budOpts" hidden>
+          <button id="weedAll">Odplevelit</button>
+          <p class="hint">Plevel v nádobě bere kořenům místo. Klik pinzetou na rostlinu ji vytrhne; přesazení do čerstvého substrátu ho odstraní celý.</p>
+        </div>
+        <div id="leafOpts" hidden>
+          <button id="leafInner" title="Odstraní listy z výhonů, na které dopadá nejméně světla, aby se světlo dostalo dovnitř koruny">Prosvětlit vnitřek koruny</button>
+          <button id="leafHalf" title="Částečná defoliace: na každém výhonu zůstane polovina listů">Ob list na celém stromě</button>
+          <p class="hint">Klik: listy z výhonu. Ctrl + klik: z celé větve. V květnu a červnu vyraší znovu, menší.</p>
+        </div>
+        <div id="candleOpts" hidden>
+          <button id="candleStrong" title="Zkrátí jen nejsilnější třetinu svíček na třetinu – vyrovná sílu vrcholu a spodních větví">Zaštípnout silné svíčky</button>
+          <button id="candleAll" title="Silné svíčky na třetinu, střední na polovinu, slabší o čtvrtinu, nejslabší nechá">Zaštípnout všechny svíčky</button>
+          <p class="hint" id="candleHint">Klik: zaštípne svíčku v místě pod kurzorem, větví se nedotkne. Ctrl + klik: svíčky na celé větvi. Svíčky rostou v dubnu až červnu.</p>
+        </div>
+        <div id="wireOpts" hidden>
+          <label for="wArc">Délka ohybu <output id="wArcV"></output></label>
+          <input type="range" id="wArc" min="10" max="100" step="10" value="100">
+          <p class="hint">Větev se ohne před místem, kde ji držíte. Kratší úsek = ostřejší ohyb blíž ruce. Ctrl + klik na větev položí bod ohybu: další tah ohne větev přesně od něj (Esc ho zruší). Shift při tažení: od sebe / k sobě.</p>
+          <button id="unwireAll">Sundat všechny dráty</button>
+          <button id="unwireBiting">Sundat zarůstající dráty</button>
+        </div>
       </div>
-      <div id="budOpts" hidden>
-        <button id="weedAll" style="margin-top:8px;width:100%">Odplevelit</button>
-        <p class="hint">Plevel v nádobě bere kořenům místo. Klik pinzetou na rostlinu ji vytrhne; přesazení do čerstvého substrátu ho odstraní celý.</p>
+      <h2 class="secHead">Strom</h2>
+      <button id="repotBtn" class="bigAct" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 13h18.4M4.3 13l1.3 4.6h12.8l1.3-4.6M7.4 17.6V20M16.6 17.6V20"/><path d="M12 13c0-2.6-1.6-3.6-.9-6.2M11.1 8.6c-1.4-.3-3-.1-4.1.8"/><path class="fill" d="M5.2 6.6c0-1.6 1.6-2.7 3.4-2.4.6-1.2 2-1.9 3.5-1.6 1.2.2 2.1 1 2.5 2 1.7-.2 3.3.8 3.3 2.3 0 1.3-1.3 2.2-2.8 2.2H8c-1.6 0-2.8-1.1-2.8-2.5Z"/></svg>
+        <span><b>Přesadit…</b><small>Nádoba, kořeny a substrát</small></span>
+      </button>
+      <div class="actGrid">
+        <button id="undo" class="act wide" title="Vrátit poslední zásah (Ctrl+Z)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5 4 10l4.5-4.5M4 10h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          <span>Vrátit zásah</span><kbd>Ctrl+Z</kbd>
+        </button>
+        <button id="center" class="act" title="Natočí pohled zpět na strom">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle class="fill" cx="12" cy="12" r="1.6"/></svg>
+          <span>Vycentrovat</span>
+        </button>
+        <button id="wind" class="act" aria-pressed="false" title="Větve se pohupují ve větru">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h10.5a2.8 2.8 0 1 0-2.8-2.8M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8M3 16.5h6.5"/></svg>
+          <span>Vítr</span>
+        </button>
       </div>
-      <div id="leafOpts" hidden>
-        <button id="leafInner" style="margin-top:8px;width:100%" title="Odstraní listy z výhonů, na které dopadá nejméně světla, aby se světlo dostalo dovnitř koruny">Prosvětlit vnitřek koruny</button>
-        <button id="leafHalf" style="margin-top:6px;width:100%" title="Částečná defoliace: na každém výhonu zůstane polovina listů">Ob list na celém stromě</button>
-        <p class="hint">Klik: listy z výhonu. Ctrl + klik: z celé větve. V květnu a červnu vyraší znovu, menší.</p>
-      </div>
-      <div id="candleOpts" hidden>
-        <button id="candleStrong" style="margin-top:8px;width:100%" title="Zkrátí jen nejsilnější třetinu svíček na třetinu – vyrovná sílu vrcholu a spodních větví">Zaštípnout silné svíčky</button>
-        <button id="candleAll" style="margin-top:6px;width:100%" title="Silné svíčky na třetinu, střední na polovinu, slabší o čtvrtinu, nejslabší nechá">Zaštípnout všechny svíčky</button>
-        <p class="hint" id="candleHint">Klik: zaštípne svíčku v místě pod kurzorem, větví se nedotkne. Ctrl + klik: svíčky na celé větvi. Svíčky rostou v dubnu až červnu.</p>
-      </div>
-      <div id="wireOpts" hidden>
-        <label for="wArc">Délka ohybu <output id="wArcV"></output></label>
-        <input type="range" id="wArc" min="10" max="100" step="10" value="100">
-        <p class="hint">Větev se ohne před místem, kde ji držíte. Kratší úsek = ostřejší ohyb blíž ruce. Ctrl + klik na větev položí bod ohybu: další tah ohne větev přesně od něj (Esc ho zruší). Shift při tažení: od sebe / k sobě.</p>
-        <button id="unwireAll" style="margin-top:8px;width:100%">Sundat všechny dráty</button>
-        <button id="unwireBiting" style="margin-top:6px;width:100%">Sundat zarůstající dráty</button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button id="repotBtn">Přesadit…</button>
-        <button id="undo">Vrátit zásah</button>
-        <button id="center">Vycentrovat</button>
-        <button id="wind" aria-pressed="false">Vítr</button>
-        <button id="moreBtn">Více</button>
-        <button id="reset">Nové semínko</button>
+      <div class="panelFoot">
+        <button id="reset" class="quiet" title="Vybrat druh a zasadit nový strom">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8.5M12 12.5c0-3.8-2.6-6-6.8-6 0 3.9 2.7 6 6.8 6ZM12 10.5c0-3 2.2-5 5.8-5 0 3.2-2.3 5-5.8 5ZM8 21h8"/></svg>
+          <span>Nové semínko</span>
+        </button>
+        <button id="moreBtn" class="quiet">Více</button>
       </div>
     </div>
     <div class="panel" id="repot" hidden>
