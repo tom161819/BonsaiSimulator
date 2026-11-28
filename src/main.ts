@@ -954,9 +954,22 @@ function applyUiScale() {
     for (const b of $('setTable').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.id === settings.table));
   };
   for (const b of $('setQuality').querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => { settings.quality = b.dataset.q as Quality; view.setQuality(settings.quality); save(); };
-  // posuvník velikosti: náhled během tažení, uloží se po puštění
-  $<HTMLInputElement>('setScale').oninput = (e) => { settings.uiScale = Number((e.target as HTMLInputElement).value); applyUiScale(); place(); };
-  $<HTMLInputElement>('setScale').onchange = () => { save(); place(); };
+  // posuvník velikosti: hra se zvětšuje už během tažení, uloží se po puštění. Panel Nastavení (s posuvníkem) se
+  // během tažení nezvětšuje ani neposouvá – jinak by posuvník ujel zpod kurzoru a hodnota skákala tam a zpět
+  {
+    const scale = $<HTMLInputElement>('setScale');
+    let frozen = false, raf = 0;
+    const flush = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } applyUiScale(); };
+    const unfreeze = () => { if (!frozen) return; frozen = false; flush(); panel.style.zoom = ''; place(); };
+    scale.oninput = () => {
+      if (!frozen) { frozen = true; panel.style.zoom = String(uiZoom()); }
+      settings.uiScale = Number(scale.value);
+      $('setScaleV').textContent = `${settings.uiScale} %`;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; applyUiScale(); });
+    };
+    scale.onchange = () => { save(); unfreeze(); };
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) scale.addEventListener(ev, unfreeze);
+  }
   $<HTMLInputElement>('setShadows').onchange = (e) => { settings.shadows = (e.target as HTMLInputElement).checked; view.setShadows(settings.shadows); save(); };
   $<HTMLInputElement>('setKeys').onchange = (e) => { settings.keys = (e.target as HTMLInputElement).checked; $('keys').classList.toggle('off', !settings.keys); save(); };
   $<HTMLInputElement>('setProps').onchange = (e) => { settings.props = (e.target as HTMLInputElement).checked; view.setProps(settings.props); save(); };
