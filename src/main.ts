@@ -378,7 +378,8 @@ function buildTrack() {
   const years = $('years');
   years.innerHTML = '';
   const span = tl.maxDay - tl.minDay;
-  for (let y = 1; y <= MAX_YEARS - 2; y += y === 1 ? 4 : 5) {
+  const stepY = MAX_YEARS > 40 ? 10 : 5; // popisky osy po 10 letech (1., 10., 20. … rok)
+  for (let y = 1; y <= MAX_YEARS - 2; y += y === 1 ? stepY - 1 : stepY) {
     const el = document.createElement('span');
     el.textContent = _tf("{0}. rok", y);
     el.style.left = `${(((y - 1) * YEAR + 180 - tl.minDay) / span) * 100}%`;

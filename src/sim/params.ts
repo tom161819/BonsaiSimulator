@@ -260,4 +260,4 @@ export const defaultPotId = (type: PotType) => (type === 'ground' ? 'ground' : t
 export const START_POT = 't05';
 
 export const START_DOY = 90; // výsev 1. dubna
-export const MAX_YEARS = 30;
+export const MAX_YEARS = 100;
