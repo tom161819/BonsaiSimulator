@@ -387,3 +387,9 @@ Zdroje k přesazování a drátování (ověřeno jen z úryvků):
 - P22. Bonsai Tonight, Swelling on recently wired branches. https://bonsaitonight.com/2015/06/02/looking-out-for-swelling-on-recently-wired-branches/
 - P23. Fire Escape Bonsai, Wire scars. https://fireescapebonsai.substack.com/p/wire-scars
 - P24. Eastern Leaf, Heavy bends with guy wire. https://blog.easternleaf.com/heavy-bends-with-guy-wire
+
+**Pravidla v14 – uvolnění vrcholové dominance.** Zkrácení vrcholu kmene (nebo konce kosterní větve) u listnáčů
+a modřínu oslabí vrcholovou dominanci: při nejbližším zakládání pupenů se síla pater vyrovná a spící pupeny
+(u modřínu krátké výhony) ve spodních patrech vyraší i tam, kde se neřezalo. Zaštípnutý výhon se navíc větví
+i při menší síle, takže zaštipováním se větev zahušťuje, ne jen prodlužuje. Strom s pravidly v13 jde na v14
+převést „ode dneška" (zásah `rules` v deníku): dosavadní růst se nepřepočítává.

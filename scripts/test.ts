@@ -792,6 +792,34 @@ test('v13: po zkrácení javoru v době růstu vyrůstají výhonky u řezu, ne 
   assert.ok(now.maxAttach <= 1 + 1e-9, `v13: žádný výhon za koncem rodiče (max ${now.maxAttach})`);
 });
 
+test('v14: zkrácený vrchol modřínu probudí spodní patra; přechod z v13 „ode dneška" nemění minulost', () => {
+  const Y = YEAR;
+  const grow = (rules: number, upgradeYear?: number) => {
+    const tl = new Timeline(7, [], rules, 'larch');
+    tl.seek(300); tl.act({ type: 'repot', pot: 'training', potId: 't10', prune: 0 });
+    const hashes: string[] = [];
+    for (let y = 3; y <= 8; y++) {
+      if (upgradeYear === y) { tl.seek(y * Y + 100); tl.act({ type: 'rules', rules: 14 }); }
+      tl.seek(y * Y + 165);
+      const s = tl.state, yr = Math.floor(s.day / Y);
+      const cuts = s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order <= 1 && q.len > 3).map((q) => ({ shoot: q.id, t: 0.4 }));
+      if (cuts.length) tl.act({ type: 'cutMany', cuts });
+      tl.seek(y * Y + 250);
+      hashes.push(`${tl.state.shoots.length}:${tl.state.shoots.reduce((a, q) => a + q.len, 0).toFixed(3)}`);
+    }
+    const st = tl.state, fr = computeFrames(st), yr = Math.floor(st.day / Y);
+    let H = 1; for (let i = 0; i < st.shoots.length; i++) if (!st.shoots[i].dead) H = Math.max(H, fr.tip[i * 3 + 1]);
+    const lowNew = st.shoots.filter((q, i) => !q.dead && q.bornYear === yr && fr.tip[i * 3 + 1] < H * 0.45).length;
+    return { hashes, lowNew, rules: st.rules };
+  };
+  const a = grow(13), b = grow(14), c = grow(13, 6);
+  assert.ok(b.lowNew > a.lowNew * 2, `v14 má dole víc nových výhonů (${b.lowNew} proti ${a.lowNew})`);
+  assert.deepEqual(c.hashes.slice(0, 3), a.hashes.slice(0, 3), 'roky před přechodem jsou stejné jako ve v13');
+  assert.notEqual(c.hashes[5], a.hashes[5], 'po přechodu strom roste jinak');
+  assert.equal(c.rules, 14);
+  assert.ok(c.lowNew > a.lowNew, `i po přechodu dole přibývají výhony (${c.lowNew} proti ${a.lowNew})`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
