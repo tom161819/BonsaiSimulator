@@ -95,6 +95,8 @@ export interface State {
   species?: string;
   /** počet pupenů čekajících na druhý růst téže sezóny */
   pendingFlush?: number;
+  /** v14: uvolnění vrcholové dominance po zkrácení vrcholu (0..1); spotřebuje se při zakládání pupenů */
+  release?: number;
   /** verze pravidel růstu: 1 = původní, 2 = po úpravě misek, větvení a náhrady vrcholu, 3 = navíc soběstačnost větví,
    *  4 = pahýl listnáče obráží více pupeny po celé délce, ne jedním u řezu,
    *  5 = mladé listnáče a modřín rostou výrazně rychleji (mladistvá vitalita) */
@@ -140,7 +142,8 @@ export type Action =
   | { day: number; type: 'moss'; label?: string }
   | { day: number; type: 'weed'; id?: number; label?: string }
   | { day: number; type: 'leaf'; shoots: number[]; keep: number; label?: string }
-  | { day: number; type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string };
+  | { day: number; type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string }
+  | { day: number; type: 'rules'; rules: number; label?: string };
 
 export type ActionInput =
   | { type: 'cut'; shoot: number; t: number; label?: string }
@@ -153,4 +156,5 @@ export type ActionInput =
   | { type: 'moss'; label?: string }
   | { type: 'weed'; id?: number; label?: string }
   | { type: 'leaf'; shoots: number[]; keep: number; label?: string }
-  | { type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string };
+  | { type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string }
+  | { type: 'rules'; rules: number; label?: string };

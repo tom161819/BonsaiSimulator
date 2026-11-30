@@ -482,6 +482,7 @@ function refresh() {
   $('spLatin').textContent = _tf("{0} · ze semínka", speciesOf(s).latin);
   $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
   slider.value = String(s.day);
+  { const rs = $<HTMLSelectElement>('rules'); if (document.activeElement !== rs) rs.value = String(s.rules); } // platná pravidla k tomuto dni
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
   $('toolPanel').dataset.tool = tool;
   if (repotOpen) updateRepot();
@@ -1722,7 +1723,14 @@ if (online?.kind === 'demo' && online._seed) {
 $<HTMLSelectElement>('rules').onchange = () => {
   const rules = Number($<HTMLSelectElement>('rules').value);
   lastLogKey = '';
-  start({ seed: tl.seed, actions: tl.actions, day: tl.day, rules, species: tl.species });
+  if (rules === RULES_LATEST && tl.state.rules >= 13 && tl.state.rules < rules) {
+    // novější pravidla od dneška: dosavadní růst a zásahy zůstanou, jak jsou; strom se nepřepočítává od semínka
+    tl.act({ type: 'rules', rules, label: _tf("Přechod na pravidla v{0}", rules) });
+    persist(); refresh();
+    flash(_tf("Od dneška strom roste podle pravidel v{0}. Dosavadní růst se nezměnil; krok jde vrátit tlačítkem Vrátit zásah.", rules));
+    return;
+  }
+  start({ seed: tl.seed, actions: tl.actions.filter((a) => a.type !== 'rules'), day: tl.day, rules, species: tl.species });
   buildTrack(); persist();
   flash(_tf("Strom přepočítán podle pravidel v{0}. Zásahy, které v nich nenajdou svůj cíl, se neprovedou.", rules));
 };

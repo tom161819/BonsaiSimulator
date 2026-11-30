@@ -146,6 +146,10 @@ function runBudSet(s: State) {
     for (let i = 0; i < n; i++) if (!s.shoots[i].dead) H = Math.max(H, fr.tip[i * 3 + 1]);
     for (let i = 0; i < n; i++) hk[i] = P.apicalLow + (P.apicalHigh - P.apicalLow) * Math.pow(clamp(fr.tip[i * 3 + 1] / H, 0, 1), P.apicalExp);
   }
+  // v14: po zkrácení vrcholu se síla pater vyrovná (spodní větve táhnou skoro jako horní)
+  const rel = apical && s.rules >= 14 ? clamp(s.release ?? 0, 0, 1) : 0;
+  if (rel > 0) for (let i = 0; i < n; i++) hk[i] += (P.apicalHigh - hk[i]) * P.releaseEven * rel;
+  if (s.rules >= 14) s.release = 0;
   for (let i = n - 1; i >= 0; i--) {
     PS[i] += own[i] * hk[i];
     const sh = s.shoots[i];
@@ -167,7 +171,7 @@ function runBudSet(s: State) {
   for (let i = 0; i < n; i++) {
     const sh = s.shoots[i];
     if (sh.dead || sh.kind === 'hypocotyl') { sh.stimulus = 0; continue; }
-    if (leafy) { leafySinks(s, sp, sh, i, kids, sinks, year, crowded); if (apical) for (const k of sinks[i]) k.h = hk[i]; sh.stimulus = 0; continue; }
+    if (leafy) { leafySinks(s, sp, sh, i, kids, sinks, year, crowded, rel); if (apical) for (const k of sinks[i]) k.h = hk[i]; sh.stimulus = 0; continue; }
     const hasNeedles = sh.needleCount > 0 && sh.needleLive > 0.3;
     const tipFree = !kids[i].some((c) => s.shoots[c].attachT > 0.98) && !sh.buds.some((b) => b.t > 0.98);
     if (sh.light < P.lightDeath) sh.shedding = true;
@@ -297,7 +301,7 @@ const nodesOf = (sp: Species, sh: Shoot) => Math.max(1, Math.round(sh.len / sp.i
 
 /** Kde na výhonu smí vzniknout pupen. Letorost nese pupeny v úžlabí listů; starší dřevo jen tam, kde
  *  zůstaly živé spící pupeny nebo krátké výhony (podle druhu obráží ochotně, nebo skoro vůbec). */
-function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][], sinks: Sink[][], year: number, crowded: boolean) {
+function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][], sinks: Sink[][], year: number, crowded: boolean, rel = 0) {
   const cur = sh.bornYear === year;
   if (cur) sh.dormant = nodesOf(sp, sh);
   if (sh.light < sp.lightDeath) { sh.dormant = 0; return; } // zastíněný úsek zakrní
@@ -321,6 +325,10 @@ function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][
       const cnt = rnd(s.seed, sh.id, year * 31 + 6) < 0.4 ? 2 : 1;
       for (let k = 0; k < Math.min(cnt, sh.dormant ?? 0); k++) sinks[i].push({ i, kind: 'back', w: sh.light * P.weightBack * 1.5, v: 0 });
     }
+  } else if (rel > 0 && canBud && !tipFree && sh.light > 0.2 && !crowded) {
+    // v14: uvolněná dominance probudí spící pupeny (u modřínu krátké výhony) i tam, kde se neřezalo
+    const p = sp.backbud * P.releaseBack * rel * sh.light * (cur || year - sh.bornYear <= 2 ? 1 : Math.max(0.5, sp.epicormic));
+    if (rnd(s.seed, sh.id, year * 31 + 9) < p) sinks[i].push({ i, kind: 'back', w: sh.light * P.weightBack * 1.5, v: 0 });
   }
 }
 
@@ -391,7 +399,8 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
       return;
     }
     // po řezu vyraší nejvyšší zbylé pupeny; první převezme osu
-    const nb = Math.min(N, k.v < 0.9 ? 1 : Math.min(k.h !== undefined && k.h < 0.8 ? 2 : 3, 1 + Math.floor(k.v / 4)));
+    // v14: zaštípnutý výhon se větví i při menší síle (zaštipováním se větev zahušťuje, ne jen prodlužuje)
+    const nb = Math.min(N, k.v < 0.9 ? 1 : s.rules >= 14 ? Math.min(3, 1 + Math.floor(k.v / P.pinchPer14)) : Math.min(k.h !== undefined && k.h < 0.8 ? 2 : 3, 1 + Math.floor(k.v / 4)));
     const l = Math.min(cap, k.v / nb);
     for (let j = 0; j < nb; j++) {
       const dir = j === 0 && nb === 1 ? leafyTerminal(s, sp, sh, salt + 10) : axilDir(s, sp, sh, j, salt + 40);

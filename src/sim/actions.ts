@@ -1,7 +1,7 @@
 // Zásahy pěstitele. Každý zásah je malý záznam {den, typ, cíl}; strom = f(semínko, seznam zásahů, datum).
 
 import type { Action, Shoot, State, Vec3 } from './types';
-import { P, defaultPotId, potById } from './params';
+import { P, RULES_LATEST, defaultPotId, potById } from './params';
 import { updateDeath } from './growth';
 import { MOSS_FULL_DAYS, breakRisk, clamp, heldArc, doyOf, ownFoliage, norm, potCapFor, spreadNebari, repotStress, rnd, rotate, tilt as tiltDir, yearOf } from './util';
 import { speciesOf } from './species';
@@ -69,6 +69,9 @@ function cut(s: State, id: number, t: number) {
     const gp = s.shoots.find((x) => x.id === parent.parent);
     if (gp) gp.stimulus += 0.5;
   }
+  // v14 (olistěné druhy): zkrácení vrcholu kmene nebo konce kosterní větve oslabí vrcholovou dominanci celého stromu
+  if (s.rules >= 14 && speciesOf(s).kind === 'leafy' && sh.kind === 'shoot' && sh.order <= 1 && !sh.dead)
+    s.release = Math.min(1, (s.release ?? 0) + (sh.order === 0 ? P.releaseLeader : P.releaseBranch));
   if (t <= 0.02 && sh.parent >= 0) {
     removeSubtrees(s, new Set([id]));
     if (sh.isMain) promoteSuccessor(s, sh.parent);
@@ -374,5 +377,6 @@ export function applyAction(s: State, a: Action) {
   else if (a.type === 'weed') s.weeds = a.id === undefined ? [] : (s.weeds ?? []).filter((w) => w.id !== a.id);
   else if (a.type === 'leaf') defoliate(s, a.shoots, a.keep);
   else if (a.type === 'cleanDead') removeSubtrees(s, deadwood(s));
+  else if (a.type === 'rules') { if (a.rules > s.rules && a.rules <= RULES_LATEST) s.rules = a.rules; } // strom od tohoto dne roste podle novějších pravidel
   else if (a.type === 'unwireAll') for (const id of s.shoots.filter((x) => x.wire && (a.only !== 'biting' || x.scar)).map((x) => x.id)) unwire(s, id);
 }
