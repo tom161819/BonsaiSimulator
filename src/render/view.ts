@@ -63,6 +63,11 @@ class Buf {
 }
 
 const RAD = 6;
+/** Načte texturu; když chybí nebo se nenačte, vrátí null (hra pak použije kreslenou náhradu). */
+const loadTex = (url: string) => new THREE.TextureLoader().loadAsync(url).catch(() => null);
+const BARK_STYLES: BarkStyle[] = ['pine', 'larch', 'maple', 'oak', 'birch', 'beech', 'hornbeam'];
+/** soubor fotografické kůry pro druh (modřín má kůru borovice) */
+const barkFile = (speciesId: string) => { const st = BARK_STYLES.find((x) => x === speciesId) ?? 'pine'; return st === 'larch' ? 'pine' : st; };
 /** šířka desky pracovního stolu v cm */
 const TABLE_W = 110;
 
@@ -523,6 +528,9 @@ export class TreeView {
   /** 1 = borka přibývá ve skvrnách (bříza) */
   private patchU = { value: 0 };
   private photoCache = new Map<string, { d: THREE.Texture; n: THREE.Texture } | null>();
+  /** probíhající / dokončená načítání fotografických textur: kůra podle souboru a společné (listy, substrát, mech) */
+  private photoLoads = new Map<string, Promise<void>>();
+  private baseLoads: Promise<void>[] = [];
   private barkCache = new Map<BarkStyle, THREE.CanvasTexture>();
   private leafTex: THREE.Texture = leafAtlas();
   /** rozložení atlasu listů: kreslený má 4 × 2 políčka a jeden list na tvar, fotografický víc variant */
@@ -575,19 +583,19 @@ export class TreeView {
   private weedGroup = new THREE.Group();
   private weedGeo: Record<string, THREE.BufferGeometry[]> | null = null;
   private weedMat: Record<string, THREE.MeshStandardMaterial> = {};
-  private weedLoading = false;
+  private weedLoad: Promise<void> | null = null;
   private weedKey = '';
-  private loadWeeds() {
-    if (this.weedLoading) return;
-    this.weedLoading = true;
+  /** Modely plevele se načtou jen jednou (poprvé, když je v nádobě plevel); Promise se splní i s texturami. */
+  private loadWeeds(): Promise<void> {
+    if (this.weedLoad) return this.weedLoad;
     const meta = weedsJson as { kinds: Record<string, { model: string; variants: { offset: number; verts: number; indices: number }[] }>; textures: Record<string, string> };
-    fetch('tex/weedmesh.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((j: { b64: string }) => {
+    this.weedLoad = fetch('tex/weedmesh.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then(async (j: { b64: string }) => {
       const bin = atob(j.b64), u8 = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       const buf = u8.buffer;
       const geo: Record<string, THREE.BufferGeometry[]> = {};
-      const L = new THREE.TextureLoader();
-      for (const [kind, k] of Object.entries(meta.kinds)) {
+      const texs = await Promise.all(Object.values(meta.kinds).map((k) => loadTex(meta.textures[k.model])));
+      for (const [ki, [kind, k]] of Object.entries(meta.kinds).entries()) {
         geo[kind] = k.variants.map((v) => {
           const g = new THREE.BufferGeometry();
           let o = v.offset;
@@ -598,19 +606,20 @@ export class TreeView {
           g.computeBoundingSphere();
           return g;
         });
-        const tex = L.load(meta.textures[k.model], () => { this.needsRender = true; });
-        tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4;
+        const tex = texs[ki];
+        if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; }
         this.weedMat[kind] = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, envMapIntensity: 0.9 });
       }
       this.weedGeo = geo;
       this.weedKey = '';
       if (this.state) this.build();
     }).catch(() => { /* bez modelů se plevel nekreslí, ve hře dál působí */ });
+    return this.weedLoad;
   }
   /** Plevel v nádobě: modely na povrchu substrátu, velikost podle toho, jak dorostl; v zimě zhnědne. */
   private placeWeeds(s: State) {
     const list = s.pot === 'ground' || this.potOverride ? [] : s.weeds ?? [];
-    if (list.length && !this.weedGeo) this.loadWeeds();
+    if (list.length && !this.weedGeo) void this.loadWeeds();
     const doy = doyOf(s.day), winter = doy >= 305 || doy < 85;
     const spec = potById(s.potId), ha = spec.a / 2, hb = spec.b / 2;
     const key = [this.weedGeo ? 1 : 0, winter ? 1 : 0, spec.id, ...list.map((w) => `${w.id}:${Math.round(w.size * 40)}`)].join('|');
@@ -769,27 +778,28 @@ export class TreeView {
     };
     {
       // fotografický substrát; dokud se nenačte (nebo když chybí), slouží kreslená textura
-      const L = new THREE.TextureLoader();
-      L.load('tex/soil_d.jpg', (d) => L.load('tex/soil_n.jpg', (nn) => L.load('tex/soil_h.jpg', (h) => {
+      this.baseLoads.push(Promise.all(['soil_d', 'soil_n', 'soil_h'].map((f) => loadTex(`tex/${f}.jpg`))).then(([d, nn, h]) => {
+        if (!d || !nn || !h) return;
         for (const t of [d, nn, h]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
         d.colorSpace = THREE.SRGBColorSpace;
         this.soilPhoto = { d, n: nn, h };
         this.potKey = '';
         if (this.state) this.build();
-      })));
+      }));
     }
     {
-      const L = new THREE.TextureLoader();
-      L.load('tex/moss_d.jpg', (d) => L.load('tex/moss_n.jpg', (nn) => L.load('tex/moss_h.jpg', (h) => {
+      this.baseLoads.push(Promise.all(['moss_d', 'moss_n', 'moss_h'].map((f) => loadTex(`tex/${f}.jpg`))).then(([d, nn, h]) => {
+        if (!d || !nn || !h) return;
         for (const t of [d, nn, h]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
         d.colorSpace = THREE.SRGBColorSpace;
         this.mossPhoto = { d, n: nn, h };
         this.potKey = '';
         if (this.state) this.build();
-      })));
+      }));
     }
     // naskenované listy (assets/tex/leaves.webp); dokud se nenačtou, slouží kreslený atlas
-    new THREE.TextureLoader().load('tex/leaves.webp', (t) => {
+    this.baseLoads.push(loadTex('tex/leaves.webp').then((t) => {
+      if (!t) return;
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       const old = this.leafTex;
       this.leafTex = t;
@@ -801,7 +811,7 @@ export class TreeView {
       this.leafGrid = leafAtlasJson as unknown as typeof this.leafGrid;
       old.dispose();
       if (this.state) this.build();
-    }, undefined, () => undefined);
+    }));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.scene.add(this.table);
@@ -872,6 +882,9 @@ export class TreeView {
     this.camera.fov = 12;
     const hidden = [this.hi, this.marker, this.pivotMark, this.wireLines, this.wireDots, this.table, this.backdrop, this.toolScissors, this.toolWire].filter((o) => o.visible);
     for (const o of hidden) o.visible = false;
+    // portrét a snímky pro otáčení bez větru: větve musí být na všech snímcích ve stejné poloze
+    const amp = this.windU.uAmp.value;
+    this.windU.uAmp.value = 0;
     const pot = potById(s.potId);
     const H = Math.max(6, this.height), below = pot.shape === 'ground' ? 1 : pot.h + 2;
     // skutečný rozsah koruny do stran (strom může být širší než vyšší)
@@ -902,6 +915,7 @@ export class TreeView {
       out.push(c);
     }
     for (const o of hidden) o.visible = true;
+    this.windU.uAmp.value = amp;
     this.target.copy(keep.target); this.dist = keep.dist; this.phi = keep.phi; this.theta = keep.theta; this.auto = keep.auto; this.camera.fov = keep.fov;
     this.renderer.setPixelRatio(keep.pr);
     this.resize();
@@ -1437,6 +1451,28 @@ export class TreeView {
 
   // ------------------------------------------------------------ geometrie stromu
 
+  /** Načte fotografickou kůru (soubor podle druhu) jen jednou; další volání vrátí tentýž Promise. */
+  private barkPhoto(file: string): Promise<void> {
+    let p = this.photoLoads.get(file);
+    if (!p) {
+      if (!this.photoCache.has(file)) this.photoCache.set(file, null);
+      const prep = (t: THREE.Texture, srgb: boolean) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+      p = Promise.all([loadTex(`tex/${file}_d.jpg`), loadTex(`tex/${file}_n.jpg`)]).then(([d, nn]) => {
+        if (d && nn) this.photoCache.set(file, { d: prep(d, true), n: prep(nn, false) });
+      });
+      this.photoLoads.set(file, p);
+    }
+    return p;
+  }
+
+  /** Počká na fotografické textury pro strom daného druhu (kůra, listy, substrát, mech), aby se portrét do sbírky
+   *  nebo snímky pro otáčení nevyfotily s náhradní kreslenou texturou – jinak by se při otáčení kůra měnila.
+   *  S `weeds` počká i na modely plevele. Když se textury nenačtou do `ms` milisekund, pokračuje se bez nich. */
+  texturesReady(speciesId: string, weeds = false, ms = 6000): Promise<void> {
+    const all = Promise.all([this.barkPhoto(barkFile(speciesId)), ...this.baseLoads, weeds ? this.loadWeeds() : null]).then(() => undefined);
+    return Promise.race([all, new Promise<void>((r) => setTimeout(r, ms))]);
+  }
+
   setState(s: State) {
     this.state = renderSafe(s);
     this.build();
@@ -1532,7 +1568,7 @@ export class TreeView {
     const stride = Math.max(1, Math.ceil(total / MAX_FASCICLES));
     const nw = Math.max(0.09, this.dist * 0.0011 * Math.pow(stride, 0.4));
     const sp = speciesOf(s), leafySp = sp.kind === 'leafy';
-    const style = (['pine', 'larch', 'maple', 'oak', 'birch', 'beech', 'hornbeam'] as BarkStyle[]).find((x) => x === sp.id) ?? 'pine';
+    const style = BARK_STYLES.find((x) => x === sp.id) ?? 'pine';
     if ((sp.kind === 'pine') !== this.needleFoliage) {
       // borovice: jehlice s vlastní texturou a voskovým, mírně modravým leskem; listnáče: atlas listů
       this.needleFoliage = sp.kind === 'pine';
@@ -1563,22 +1599,15 @@ export class TreeView {
         this.needsRender = true;
       };
       // fotografická textura (assets/tex); dokud se nenačte, nebo když chybí, slouží kreslený vzor
-      const file = style === 'larch' ? 'pine' : style;
+      const file = barkFile(sp.id);
       const cached = this.photoCache.get(file);
       if (cached) usePhoto(cached);
       else {
         useProcedural();
-        if (cached === undefined) {
-          this.photoCache.set(file, null);
-          const loader = new THREE.TextureLoader();
-          const prep = (t: THREE.Texture, srgb: boolean) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-          loader.load(`tex/${file}_d.jpg`, (d) => loader.load(`tex/${file}_n.jpg`, (nn) => {
-            const t = { d: prep(d, true), n: prep(nn, false) };
-            this.photoCache.set(file, t);
-            const now = this.barkStyle === 'larch' ? 'pine' : this.barkStyle;
-            if (now === file) usePhoto(t);
-          }, undefined, () => undefined), undefined, () => undefined);
-        }
+        void this.barkPhoto(file).then(() => {
+          const t = this.photoCache.get(file), now = this.barkStyle === 'larch' ? 'pine' : this.barkStyle;
+          if (t && now === file) usePhoto(t);
+        });
       }
     }
     const budG = s.budSetYear === year ? 0.3 + 0.7 * smooth((s.gdd - s.budSetGdd) / P.budGrowGdd) : 1.1;

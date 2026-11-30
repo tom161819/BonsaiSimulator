@@ -1085,6 +1085,7 @@ function syncShelfBtn() { const n = loadShelf().length; $('shelfBtn').textConten
 $('keep').onclick = async () => {
   const s = tl.state;
   if (s.stage === 'seed') { flash(_t("Semínko ještě nevyklíčilo – do sbírky přidejte až strom.")); return; }
+  await view.texturesReady(tl.species, !!s.weeds?.length); // portrét až s načtenou fotografickou kůrou a listy
   if (online?.user()) {
     // přihlášený hráč: strom se uloží do účtu (náhled jako WebP)
     const btn = $<HTMLButtonElement>('keep');
@@ -1381,7 +1382,7 @@ async function renderShelf() {
 
 // ---- náhledy stromů: verze pohledu (v2 = úzký objektiv z úrovně misky, sedí se stojanem ve sbírce).
 // Starší náhledy se ze záznamu stromu přefotí a uloží; značka verze je parametr v adrese obrázku (data:image/…;v=2;…).
-const THUMB_V = 3; // 3: nové jehličí borovice, listy a kůra břízy
+const THUMB_V = 4; // 3: nové jehličí borovice, listy a kůra břízy; 4: portréty až s načtenými texturami
 const thumbCurrent = (u: string | null | undefined) => !!u && u.startsWith('data:') && u.slice(0, 40).includes(`;v=${THUMB_V};`);
 /** úhel pohledu, ze kterého je portrét vyfocený (parametr ;th= v adrese obrázku), nebo null */
 const thumbTheta = (u: string | null | undefined) => { const m = u?.slice(0, 90).match(/;th=(-?\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
@@ -1393,9 +1394,11 @@ const markThumb = (u: string, theta?: number | null) => {
 const PORTRAIT_THETA = 0.3; // výchozí úhel portrétu (jako u vzorové sbírky)
 /** Nový portrét stromu ze záznamu (semínko + zásahy + pravidla + druh): strom se přehraje mimo rozpracovaný
  *  a vyfotí; scéna se pak vrátí k rozpracovanému stromu. */
-function renderThumb(rec: { seed: number; actions: Action[]; day: number; rules: number; species: string }, theta = PORTRAIT_THETA): string {
+async function renderThumb(rec: { seed: number; actions: Action[]; day: number; rules: number; species: string }, theta = PORTRAIT_THETA): Promise<string> {
   const t = new Timeline(rec.seed, rec.actions, rec.rules, rec.species);
   t.seek(rec.day);
+  // fotografická kůra, listy (a modely plevele) musí být načtené, jinak by portrét měl náhradní
+  await view.texturesReady(rec.species, !!t.state.weeds?.length);
   view.setState(t.state);
   const f = view.captureFrames([theta])[0];
   view.setState(tl.state);
@@ -1408,10 +1411,11 @@ type TreeRec = { seed: number; actions: Action[]; day: number; rules: number; sp
 const SPIN_N = 24;
 interface Spin { key: string; frames: HTMLCanvasElement[]; th0: number }
 let spinCache: Spin | null = null;
-function spinFrames(key: string, rec: TreeRec, th0: number): Spin {
+async function spinFrames(key: string, rec: TreeRec, th0: number): Promise<Spin> {
   if (spinCache?.key === key && spinCache.th0 === th0) return spinCache;
   const t = new Timeline(rec.seed, rec.actions, rec.rules, rec.species);
   t.seek(rec.day);
+  await view.texturesReady(rec.species, !!t.state.weeds?.length);
   view.setState(t.state);
   const frames = view.captureFrames(Array.from({ length: SPIN_N }, (_, k) => th0 + (k / SPIN_N) * Math.PI * 2));
   view.setState(tl.state);
@@ -1448,7 +1452,10 @@ function attachSpin(box: HTMLElement, img: HTMLImageElement, o: { key: () => str
     setTimeout(async () => {
       try {
         const rec = await o.rec();
-        if (rec && o.key() === key) spin = spinFrames(`${key}|${rec.day}|${rec.actions.length}|${rec.rules}`, rec, thumbTheta(img.src) ?? PORTRAIT_THETA);
+        if (rec && o.key() === key) {
+          const sp2 = await spinFrames(`${key}|${rec.day}|${rec.actions.length}|${rec.rules}`, rec, thumbTheta(img.src) ?? PORTRAIT_THETA);
+          if (o.key() === key) spin = sp2;
+        }
       } catch { spin = null; }
       busy = false; box.classList.remove('spinBusy');
       if (spin) draw();
@@ -1486,7 +1493,8 @@ async function upgradeThumbs(entries: ShelfEntry[], items: BenchItem[], token: n
     $('shelfCount').dataset.note = _tf("překresluji náhledy {0}/{1}", ++done, todo.length);
     let url: string;
     const th = thumbTheta(e.thumb) ?? PORTRAIT_THETA;
-    try { url = renderThumb(e, th); } catch { continue; }
+    try { url = await renderThumb(e, th); } catch { continue; }
+    if (token !== shelfToken || $('shelf').hidden) return;
     if (e.cloud) {
       url = markThumb(await shrinkThumb(url), th);
       online?.updateThumb(e.key, url).catch(() => undefined);
@@ -1680,7 +1688,7 @@ $('xferImport').onclick = async () => {
       msg.textContent = _tf("Ukládám {0}/{1}: {2}…", done + skipped + 1, list.length, t.name);
       await new Promise((r) => setTimeout(r, 30));
       let thumb: string | null = null;
-      try { thumb = markThumb(await shrinkThumb(renderThumb(t)), PORTRAIT_THETA); } catch { thumb = null; }
+      try { thumb = markThumb(await shrinkThumb(await renderThumb(t)), PORTRAIT_THETA); } catch { thumb = null; }
       await online.saveTree({ ...t, thumb });
       known.add(key(t)); done++;
     }
