@@ -868,6 +868,27 @@ test('v16: spodní větvička modřínu zkrácená na pupeny z nich vyžene dva 
   assert.ok(b.live < a.live * 1.1, `strom jako celek nezhoustne (${b.live} proti ${a.live})`);
 });
 
+test('v17: na zkrácené větvičce jsou nové výhony kratší než ve v16, pupenů stejně', () => {
+  const Y = YEAR;
+  const base: Action[] = [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }];
+  const probe = new Timeline(7, base, 16, 'larch'); probe.seek(7 * Y + 20);
+  const st = probe.state, fr = computeFrames(st), yr = Math.floor(st.day / Y);
+  let H = 1; st.shoots.forEach((q, i) => { if (!q.dead) H = Math.max(H, fr.tip[i * 3 + 1]); });
+  const hasKid = new Set(st.shoots.filter((q) => !q.dead).map((q) => q.parent));
+  const picks = st.shoots.filter((q, i) => !q.dead && q.kind === 'shoot' && q.bornYear < yr && !hasKid.has(q.id) && q.needleCount >= 5 && q.light > 0.4 && fr.tip[i * 3 + 1] < H * 0.4 && !q.buds.length).slice(0, 8);
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [...base, { day: 7 * Y + 19, type: 'rules', rules }], 16, 'larch');
+    tl.seek(7 * Y + 20);
+    tl.act({ type: 'cutMany', cuts: picks.map((q) => ({ shoot: q.id, t: Math.min(0.9, 3.4 / q.needleCount) })) });
+    tl.seek(8 * Y + 250);
+    const kids = tl.state.shoots.filter((x) => !x.dead && picks.some((q) => q.id === x.parent));
+    return { n: kids.length, mean: kids.reduce((a, x) => a + x.len, 0) / kids.length };
+  };
+  const a = run(16), b = run(17);
+  assert.equal(b.n, a.n, 'stejný počet nových výhonů');
+  assert.ok(b.mean < a.mean * 0.85, `kratší výhony (${b.mean.toFixed(2)} proti ${a.mean.toFixed(2)} cm)`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];

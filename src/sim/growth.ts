@@ -115,7 +115,7 @@ function lateralDir(s: State, sh: Shoot, i: number, n: number, theta: number, sa
 
 // ---------------------------------------------------------------- pupeny
 
-interface Sink { i: number; kind: 'apex' | 'pinch' | 'back'; w: number; v: number; min?: number; h?: number; } // h = výšková váha (v7)
+interface Sink { i: number; kind: 'apex' | 'pinch' | 'back'; w: number; v: number; min?: number; h?: number; ram?: number; } // h = výšková váha (v7)
 
 /** Zakládání pupenů (červenec): rozdělí růstový rozpočet stromu mezi růstové vrcholy
  *  a uloží do pupenů předurčenou délku příštích výhonů. */
@@ -168,10 +168,16 @@ function runBudSet(s: State) {
   const crowded = n > (s.rules >= 5 ? 3500 : P.maxShoots);
   const lam = leafy ? sp.lambdaLateral : P.lambdaLateral;
   const sinks: Sink[][] = Array.from({ length: n }, () => []);
+  // v17: kolikrát byla větev na cestě od kmene zkrácena (generace větvení); kmen se nepočítá
+  const ram = new Uint8Array(n);
+  if (leafy && s.rules >= 17) for (let i = 0; i < n; i++) {
+    const sh = s.shoots[i], pi = sh.parent >= 0 ? idx.get(sh.parent) : undefined;
+    ram[i] = Math.min(20, (pi !== undefined ? ram[pi] : 0) + (sh.tipCut && sh.order > 0 ? 1 : 0));
+  }
   for (let i = 0; i < n; i++) {
     const sh = s.shoots[i];
     if (sh.dead || sh.kind === 'hypocotyl') { sh.stimulus = 0; continue; }
-    if (leafy) { leafySinks(s, sp, sh, i, kids, sinks, year, crowded, rel); if (apical) for (const k of sinks[i]) k.h = hk[i]; sh.stimulus = 0; continue; }
+    if (leafy) { leafySinks(s, sp, sh, i, kids, sinks, year, crowded, rel); if (apical) for (const k of sinks[i]) k.h = hk[i]; if (ram[i]) for (const k of sinks[i]) k.ram = ram[i]; sh.stimulus = 0; continue; }
     const hasNeedles = sh.needleCount > 0 && sh.needleLive > 0.3;
     const tipFree = !kids[i].some((c) => s.shoots[c].attachT > 0.98) && !sh.buds.some((b) => b.t > 0.98);
     if (sh.light < P.lightDeath) sh.shedding = true;
@@ -361,6 +367,9 @@ function leafyTerminal(s: State, sp: Species, sh: Shoot, salt: number): Vec3 {
 function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
   if (k.min) k.v = Math.max(k.v, k.min);
   const o = sh.order;
+  // v17: na rozvětvené (opakovaně zkracované) větvi jsou nové výhony kratší – počet pupenů se nemění
+  const fine = k.ram ? Math.max(P.ramMin17, Math.pow(P.ramShrink17, k.ram)) : 1;
+  const ab = (kind: BudKind, t: number, dir: Vec3, len: number, order: number, isMain: boolean) => addBud(s, sh, kind, t, dir, Math.max(len * fine, fine < 1 ? Math.min(len, P.minShoot) : 0), order, isMain);
   const cap = (o === 0 ? sp.maxLeader : sp.maxLateral) * shootCap9(s);
   const salt = year * 131;
   const N = Math.max(1, sh.dormant ?? 1);
@@ -381,10 +390,10 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
     }
     const lt = Math.min(cap, k.v / (1 + rho * sum));
     if (lt < P.minShoot) return;
-    addBud(s, sh, 'terminal', 1, leafyTerminal(s, sp, sh, salt + 10), lt, o, true);
+    ab('terminal', 1, leafyTerminal(s, sp, sh, salt + 10), lt, o, true);
     for (let j = 0; j < nl; j++) {
       const l = rho * lt * Math.pow(dec, j) * (0.85 + 0.3 * rnd(s.seed, sh.id, salt + 20 + j));
-      addBud(s, sh, 'lateral', place(j), axilDir(s, sp, sh, j, salt + 40), Math.min(sp.maxLateral, l), o + 1, false);
+      ab('lateral', place(j), axilDir(s, sp, sh, j, salt + 40), Math.min(sp.maxLateral, l), o + 1, false);
     }
     sh.dormant = Math.max(0, N - nl);
   } else if (k.kind === 'pinch') {
@@ -399,7 +408,7 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
       for (let j = 0; j < nbs; j++) {
         const t = clamp(0.94 - (j / nbs) * 0.62 - 0.06 * rnd(s.seed, sh.id, salt + 80 + j), 0.2, 0.94);
         const dir = tilt(sh.dir, j === 0 ? 0.5 : sp.branchAngle * 0.85, j * 2.39996 + sh.id);
-        addBud(s, sh, 'pinch', t, dir, Math.min(cap, (total * Math.pow(0.7, j)) / wsum), j === 0 ? o : o + 1, j === 0);
+        ab('pinch', t, dir, Math.min(cap, (total * Math.pow(0.7, j)) / wsum), j === 0 ? o : o + 1, j === 0);
       }
       sh.dormant = Math.max(0, N - nbs);
       return;
@@ -410,12 +419,12 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
     const l = Math.min(cap, k.v / nb);
     for (let j = 0; j < nb; j++) {
       const dir = j === 0 && nb === 1 ? leafyTerminal(s, sp, sh, salt + 10) : axilDir(s, sp, sh, j, salt + 40);
-      addBud(s, sh, 'pinch', j === 0 ? 1 : place(j), dir, l * (0.85 + 0.3 * rnd(s.seed, sh.id, salt + 20 + j)), j === 0 ? o : o + 1, j === 0);
+      ab('pinch', j === 0 ? 1 : place(j), dir, l * (0.85 + 0.3 * rnd(s.seed, sh.id, salt + 20 + j)), j === 0 ? o : o + 1, j === 0);
     }
     sh.dormant = Math.max(0, N - nb);
   } else {
     const t = 0.25 + 0.6 * rnd(s.seed, sh.id, salt + 60 + sh.buds.length);
-    addBud(s, sh, 'back', t, axilDir(s, sp, sh, sh.buds.length + 1, salt + 70), Math.min(P.maxBackShoot * 1.5, k.v), o + 1, false);
+    ab('back', t, axilDir(s, sp, sh, sh.buds.length + 1, salt + 70), Math.min(P.maxBackShoot * 1.5, k.v), o + 1, false);
     sh.dormant = Math.max(0, N - 1);
   }
 }
