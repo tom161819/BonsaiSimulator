@@ -403,3 +403,8 @@ při nejbližším zakládání pupenů vyžene až dva nové výhony (každý a
 větvička a výhony na ní nemají přirážku vrcholové dominance, která jinak ve spodních patrech slabé pupeny ruší –
 dřív krátké výhony jen každý rok olistily a větev se nezahustila.
 
+**Pravidla v17 – rozvětvená větev roste drobně.** Každé zkrácení větve (mimo kmen) je jedna generace větvení;
+nové výhony na ní jsou s každou generací kratší (×0,72, nejméně 0,3), počet pupenů se nemění. Hotový obláček
+tak přirůstá po troškách a nepotřebuje tolik udržovacího řezu. Tlačítko „Zaštípnout letorosty na 2 pupeny“
+(nástroj Nůžky) zkrátí všechny letošní výhony na větvích jedním zásahem.
+
