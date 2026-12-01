@@ -11,7 +11,7 @@ import { BACKDROPS, TABLES, loadSettings, saveSettings } from './scenery';
 import type { Quality } from './scenery';
 import { dateOf } from './sim/climate';
 import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf } from './sim/util';
-import type { Action, ActionInput, PotType, State, Vec3 } from './sim/types';
+import type { Action, ActionInput, PotType, Shoot, State, Vec3 } from './sim/types';
 import { bendShoot, deadwood, splitShoot, wholeBranch } from './sim/actions';
 import { computeLeafLight } from './sim/light';
 import { createKeyHints } from './keyhints';
@@ -485,6 +485,16 @@ function refresh() {
   $('spName').textContent = speciesOf(s).name;
   $('spLatin').textContent = _tf("{0} · ze semínka", speciesOf(s).latin);
   $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
+  {
+    // v19: rovnováha kořenů a koruny (hodnota z posledního zakládání pupenů)
+    const show = s.rootCap !== undefined && s.rootCap > 0;
+    $('sBalL').hidden = $('sBal').hidden = !show;
+    if (show) {
+      const r = Math.round((s.production / s.rootCap!) * 100), v = Math.round((s.vigor ?? 1) * 100);
+      $('sBal').textContent = _tf("{0} % · zásoby {1} %", Math.min(999, r), v);
+      $('sBal').className = v < 30 ? 'warn' : '';
+    }
+  }
   slider.value = String(s.day);
   { const rs = $<HTMLSelectElement>('rules'); if (document.activeElement !== rs) rs.value = String(s.rules); } // platná pravidla k tomuto dni
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
@@ -1066,8 +1076,10 @@ $('weedAll').onclick = () => {
 function pinchList(s: State): { shoot: number; t: number }[] {
   const sp = speciesOf(s), yr = yearOf(s.day);
   if (sp.kind !== 'leafy') return [];
-  return s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order > 0 && !q.tipCut && q.len > 3.2 * sp.internode)
-    .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (2.3 * sp.internode) / q.len)) }));
+  // rostoucí letorost se měří konečnou délkou, na kterou by dorostl – jinak by po zaštípnutí v červnu zůstal dlouhý
+  const full = (q: Shoot) => (q.elong ? Math.max(q.len, q.targetLen) : q.len);
+  return s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order > 0 && !q.tipCut && full(q) > 3.2 * sp.internode)
+    .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (2.3 * sp.internode) / full(q))) }));
 }
 $('pinchAll').onclick = () => {
   const cuts = pinchList(tl.state);

@@ -115,6 +115,14 @@ export const P = {
   spurStubLen16: 1.5,
   // v17: každé zkrácení větve (generace větvení) zkracuje nové výhony na ní – rozvětvený obláček roste drobně
   ramShrink17: 0.72, ramMin17: 0.3,
+  // v18: zásoby v kmeni a kořenech – po silném řezu roste strom aspoň z této části nedávné produkce;
+  // nevyužité zásoby se každý rok zmenší
+  reserveUse18: 0.5, reserveDecay18: 0.75,
+  // v19: rovnováha kořenů a koruny. Kořeny jsou stavěné na určitou korunu; chybí-li koruna, strom ji ze zásob
+  // dohání (balance = jak velkou část rozdílu za rok), kořeny dorůstají za korunou (rootUp) a bez koruny pomalu
+  // ubývají (rootDown); dohánění zásoby čerpá (vigorCost), olistění je doplňuje (vigorGain)
+  // v nádobě se velikost kořenů bere z kořenů v nádobě (crownPerRoot = kolik koruny uživí jednotka kořenů)
+  balance19: 0.6, rootUp19: 0.6, rootDown19: 0.12, vigorCost19: 0.25, vigorGain19: 0.6, crownPerRoot19: 0.8,
   bendSpringFactor: 0.6, // v době jarního růstu se kůra snadno odlupuje – menší bezpečný ohyb
 
   // --- prověšování větví vahou ---
@@ -145,7 +153,7 @@ export const POT: Record<PotType, { name: string; growth: number; needle: number
 };
 /** Účinnost stanoviště v původních pravidlech (v1): miska strom živila výrazně hůř. */
 export const POT_GROWTH_V1: Record<PotType, number> = { ground: 1.0, training: 0.85, bonsai: 0.5 };
-export const RULES_LATEST = 17;
+export const RULES_LATEST = 19;
 
 /** Katalog nádob. Velikost se sama nemění – nádobu volí pěstitel při přesazení.
  *  Objem v litrech určuje, kolik kořenů se vejde (P.rootPerLiter); rozměry v cm slouží vykreslení:

@@ -889,6 +889,57 @@ test('v17: na zkrácené větvičce jsou nové výhony kratší než ve v16, pup
   assert.ok(b.mean < a.mean * 0.85, `kratší výhony (${b.mean.toFixed(2)} proti ${a.mean.toFixed(2)} cm)`);
 });
 
+test('v18: modřín po silném řezu obrazí ze zásob (ve v17 jen živořil)', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 17, 'larch');
+    tl.seek(6 * Y + 20);
+    const s = tl.state;
+    // všechny větve z kmene zkrátit na pětinu
+    const cuts = s.shoots.filter((q) => !q.dead && q.order === 1 && q.parent >= 0 && s.shoots.find((p) => p.id === q.parent)?.order === 0).map((q) => ({ shoot: q.id, t: 0.2 }));
+    tl.act({ type: 'cutMany', cuts });
+    const before = tl.state.shoots.filter((q) => !q.dead).length;
+    tl.seek(8 * Y + 250);
+    const yr = Math.floor(tl.state.day / Y);
+    return { before, grown: tl.state.shoots.filter((q) => !q.dead && q.bornYear === yr).reduce((a, q) => a + q.len, 0), stage: tl.state.stage };
+  };
+  const a = run(17), b = run(18);
+  assert.equal(b.stage, 'growing');
+  assert.ok(b.grown > a.grown * 1.3, `ve v18 po řezu přiroste víc (${b.grown.toFixed(0)} proti ${a.grown.toFixed(0)} cm)`);
+});
+
+test('v19: po řezu koruny strom obráží silou kořenů; po zkrácení kořenů méně', () => {
+  const Y = YEAR;
+  const shave = (tl: Timeline) => {
+    const s = tl.state;
+    const cuts = s.shoots.filter((q) => !q.dead && q.order === 1 && q.parent >= 0 && s.shoots.find((p) => p.id === q.parent)?.order === 0).map((q) => ({ shoot: q.id, t: 0.2 }));
+    if (cuts.length) tl.act({ type: 'cutMany', cuts });
+  };
+  const run = (rules: number, _unused: number, times = 1) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 17, 'larch');
+    tl.seek(6 * Y + 50);
+    for (let k = 0; k < times; k++) { tl.seek((6 + k) * Y + 52); shave(tl); }
+    tl.seek((7 + times) * Y + 250);
+    const st = tl.state, yr = Math.floor(st.day / Y);
+    return { grown: st.shoots.filter((q) => !q.dead && q.bornYear === yr).reduce((a, q) => a + q.len, 0), vigor: st.vigor ?? 1, stage: st.stage };
+  };
+  // kořeny: strom z volné půdy vyzvednutý do velkého kontejneru, koruna seříznutá; s kořeny zkrácenými o 60 % obrazí méně
+  const lift = (prune: number, times = 1) => {
+    const tl = new Timeline(7, [{ day: 400, type: 'repot', pot: 'ground', potId: 'ground', prune: 0 }], 19, 'larch');
+    tl.seek(5 * Y + 50); tl.act({ type: 'repot', pot: 'training', potId: 't25', prune });
+    for (let k = 0; k < times; k++) { tl.seek((5 + k) * Y + 52); shave(tl); }
+    tl.seek((6 + times) * Y + 250);
+    const st = tl.state, yr = Math.floor(st.day / Y);
+    return { grown: st.shoots.filter((q) => !q.dead && q.bornYear === yr).reduce((x, q) => x + q.len, 0), stage: st.stage, vigor: st.vigor ?? 1 };
+  };
+  const old = run(17, 0), now = run(19, 0), full = lift(0), pruned = lift(0.6), shaved = lift(0, 4);
+  assert.equal(now.stage, 'growing');
+  assert.ok(now.grown > old.grown * 1.3, `po řezu koruny přiroste víc než ve v17 (${now.grown.toFixed(0)} proti ${old.grown.toFixed(0)} cm)`);
+  assert.equal(full.stage, 'growing');
+  assert.ok(pruned.grown < full.grown * 0.85, `se zkrácenými kořeny přiroste méně (${pruned.grown.toFixed(0)} proti ${full.grown.toFixed(0)} cm)`);
+  assert.ok(shaved.vigor >= 0 && shaved.vigor <= 1 && shaved.stage === 'growing', 'zásoby zůstávají v mezích a strom opakovaný řez přežije');
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];

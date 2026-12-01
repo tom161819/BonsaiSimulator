@@ -408,3 +408,14 @@ nové výhony na ní jsou s každou generací kratší (×0,72, nejméně 0,3), 
 tak přirůstá po troškách a nepotřebuje tolik udržovacího řezu. Tlačítko „Zaštípnout letorosty na 2 pupeny“
 (nástroj Nůžky) zkrátí všechny letošní výhony na větvích jedním zásahem.
 
+**Pravidla v18 – zásoby.** Růstový rozpočet olistěných druhů už nezávisí jen na letošním olistění: strom si
+pamatuje nedávnou produkci (zásoby v kmeni a kořenech) a po silném řezu roste aspoň z její poloviny. Nevyužité
+zásoby se každý rok zmenší o čtvrtinu. Dřív strom seříznutý na tvar zeslábl úměrně odstraněnému listí a roky
+jen živořil; teď po řezu silně obrazí, jak to dělá skutečný strom.
+
+**Pravidla v19 – rovnováha kořenů a koruny.** Strom si drží údaj, na jak velkou korunu má kořeny (`rootCap`,
+v jednotkách produkce olistění), a zásoby (`vigor` 0..1). Růstový rozpočet = produkce olistění + část rozdílu mezi
+kořeny a korunou (60 % ročně × zásoby). Kořeny dorůstají za korunou, bez koruny pomalu ubývají, zkrácení kořenů
+při přesazení je zmenší o stejný podíl. Dohánění zásoby čerpá, olistění je doplňuje – jeden silný řez strom zvládne,
+opakované holení ho vyčerpá. Brzdění plnou nádobou zůstává (v9). Nahrazuje paměť produkce z v18.
+
