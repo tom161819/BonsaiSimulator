@@ -398,3 +398,8 @@ převést „ode dneška" (zásah `rules` v deníku): dosavadní růst se nepře
 jehlic). Když pod řezem aspoň jeden zůstal, větev zkrácená v bezlistém stavu neodumře – dřív rozhodoval jen
 zaokrouhlený počet spících pupenů a pahýl s viditelnými pupeny uschl.
 
+**Pravidla v16 – řez na pupeny rozvětvuje.** Starší větvička zkrácená na krátké výhony (modřín: svazečky) z nich
+při nejbližším zakládání pupenů vyžene až dva nové výhony (každý aspoň 1,5 cm), má-li dost světla. Zkrácená
+větvička a výhony na ní nemají přirážku vrcholové dominance, která jinak ve spodních patrech slabé pupeny ruší –
+dřív krátké výhony jen každý rok olistily a větev se nezahustila.
+

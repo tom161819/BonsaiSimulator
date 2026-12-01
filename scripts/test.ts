@@ -845,6 +845,29 @@ test('v15: modřín zkrácený v zimě nad krátkým výhonem neodumře (ve v14 
   assert.ok(b.alive && b.grew, 'a další rok na něm něco roste');
 });
 
+test('v16: spodní větvička modřínu zkrácená na pupeny z nich vyžene dva výhony (ve v15 jen dokola olistila)', () => {
+  const Y = YEAR;
+  const base: Action[] = [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }];
+  const probe = new Timeline(7, base, 15, 'larch'); probe.seek(7 * Y + 20);
+  const st = probe.state, fr = computeFrames(st), yr = Math.floor(st.day / Y);
+  let H = 1; st.shoots.forEach((q, i) => { if (!q.dead) H = Math.max(H, fr.tip[i * 3 + 1]); });
+  const hasKid = new Set(st.shoots.filter((q) => !q.dead).map((q) => q.parent));
+  const picks = st.shoots.filter((q, i) => !q.dead && q.kind === 'shoot' && q.bornYear < yr && !hasKid.has(q.id) && q.needleCount >= 5 && q.light > 0.4 && fr.tip[i * 3 + 1] < H * 0.4 && !q.buds.length).slice(0, 6);
+  assert.ok(picks.length >= 4, 'dole jsou vhodné větvičky');
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [...base, { day: 7 * Y + 19, type: 'rules', rules }], 15, 'larch');
+    tl.seek(7 * Y + 20);
+    tl.act({ type: 'cutMany', cuts: picks.map((q) => ({ shoot: q.id, t: Math.min(0.9, 3.4 / q.needleCount) })) }); // nechat 3 pupeny
+    tl.seek(9 * Y + 200);
+    const s = tl.state;
+    return { kids: picks.map((q) => s.shoots.filter((x) => x.parent === q.id && !x.dead).length), live: s.shoots.filter((x) => !x.dead).length };
+  };
+  const a = run(15), b = run(16);
+  assert.ok(a.kids.every((k) => k === 0), `ve v15 z pupenů nic nevyrostlo (${a.kids})`);
+  assert.ok(b.kids.every((k) => k === 2), `ve v16 dva výhony na každé (${b.kids})`);
+  assert.ok(b.live < a.live * 1.1, `strom jako celek nezhoustne (${b.live} proti ${a.live})`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
