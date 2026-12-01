@@ -88,6 +88,9 @@ function cut(s: State, id: number, t: number) {
       sh.needleCount = Math.round(sh.needleCount * t);
       // ochotně obrážející druhy mají spící pupeny po celém dřevě – na pahýlu vždy aspoň jeden zůstane
       if (sh.dormant !== undefined) sh.dormant = Math.max(sp.epicormic >= 0.5 ? 1 : 0, Math.round(sh.dormant * t));
+      // v15: na starším dřevě jsou listy na krátkých výhonech (u modřínu svazečky) – zůstal-li pod řezem aspoň
+      // jeden, nese živý pupen a pahýl neodumře ani při řezu v bezlistém stavu
+      if (s.rules >= 15 && yearOf(s.day) > sh.bornYear && sh.needleCount > 0) sh.dormant = Math.max(sh.dormant ?? 0, 1);
       const inLeaf = s.gdd >= sp.flushGdd && doyOf(s.day) < 230;
       // bříza: řezaná větvička často zaschne, mimo dobu olistění skoro jistě
       if (sp.dieback > 0 && yearOf(s.day) > sh.bornYear && rnd(s.seed, id, s.day) < sp.dieback * (inLeaf ? 1 : 3)) { sh.dormant = 0; sh.needleCount = 0; }

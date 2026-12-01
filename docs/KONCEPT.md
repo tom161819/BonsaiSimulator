@@ -393,3 +393,8 @@ a modřínu oslabí vrcholovou dominanci: při nejbližším zakládání pupen�
 (u modřínu krátké výhony) ve spodních patrech vyraší i tam, kde se neřezalo. Zaštípnutý výhon se navíc větví
 i při menší síle, takže zaštipováním se větev zahušťuje, ne jen prodlužuje. Strom s pravidly v13 jde na v14
 převést „ode dneška" (zásah `rules` v deníku): dosavadní růst se nepřepočítává.
+
+**Pravidla v15 – krátké výhony drží pahýl naživu.** Starší dřevo nese listy na krátkých výhonech (modřín svazečky
+jehlic). Když pod řezem aspoň jeden zůstal, větev zkrácená v bezlistém stavu neodumře – dřív rozhodoval jen
+zaokrouhlený počet spících pupenů a pahýl s viditelnými pupeny uschl.
+
