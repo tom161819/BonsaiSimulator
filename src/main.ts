@@ -1627,14 +1627,28 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
   const out = new Response(new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream));
   return new Uint8Array(await out.arrayBuffer());
 }
-async function encodeShelf(): Promise<{ code: string; n: number }> {
-  const trees: TreeRecord[] = loadShelf().map((k) => ({ name: k.name, species: k.species ?? 'pine', seed: k.seed, rules: k.rules ?? 1, day: k.day, height: k.height, actions: k.actions }));
+async function encodeShelf(only?: TreeRecord[]): Promise<{ code: string; n: number }> {
+  const trees: TreeRecord[] = only ?? loadShelf().map((k) => ({ name: k.name, species: k.species ?? 'pine', seed: k.seed, rules: k.rules ?? 1, day: k.day, height: k.height, actions: k.actions }));
   const json = JSON.stringify({ app: 'bonsai-simulator', v: 1, trees });
   if (typeof CompressionStream !== 'undefined') {
     try { return { code: XFER_GZ + toB64(await pipe(new TextEncoder().encode(json), new CompressionStream('gzip'))), n: trees.length }; } catch { /* bez komprese */ }
   }
   return { code: XFER_RAW + json, n: trees.length };
 }
+// rozpracovaný strom jako kód do schránky (stejný formát jako přenos sbírky)
+$('copyTree').onclick = async () => {
+  const s = tl.state, msg = $('copyTreeMsg');
+  const { code } = await encodeShelf([{ name: _tf("{0} · {1}. rok", speciesOf(s).name, yearOf(s.day) + 1), species: tl.species, seed: tl.seed, rules: tl.rules, day: s.day, height: stats(s).height, actions: tl.actions.filter((a) => a.day <= s.day) }]);
+  let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; } catch {
+    // bez přístupu ke schránce: dočasné textové pole a starý příkaz kopírování
+    const ta = document.createElement('textarea'); ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+  }
+  msg.textContent = ok ? _tf("Zkopírováno do schránky ({0} znaků). Vložte kód tam, kam ho chcete poslat.", code.length.toLocaleString(LOCALE)) : _t("Kopírování se nepovedlo – prohlížeč nepovolil přístup ke schránce.");
+};
 /** Záznam stromu z kódu: kód je cizí vstup, projde jen to, co má správný tvar. */
 function validRecord(x: unknown): TreeRecord | null {
   if (!x || typeof x !== 'object') return null;
