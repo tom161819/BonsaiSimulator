@@ -4,16 +4,19 @@
 //
 // Zásady převzaté z bonsajové praxe (zdroje: bonsai4me.com – Larix species guide; bonsaimirai.com – Japanese larch;
 // bonsaiempire.com – fórum „Pruning“; evergreengardenworks.com/rules.htm; bonsainut.com – vlákna „Larch ramification“):
-//  KMEN    – v mládí ohnout drátem do mírných protisměrných ohybů a nechat zesílit ve volné půdě. Sílu mu dávají
-//            „obětní“ větve (zhruba polovina větví každého přeslenu a vše pod korunou i nad ní), které rostou volně
-//            a při vyzvednutí se odstraní. Budoucí patra se od prvního roku zaštipují nakrátko: zůstanou tenká,
-//            živá u kmene a ve světle (obětní větve se proto u kmene čistí od větviček, aby je nestínily).
-//            Nakonec se kmen zkrátí na boční větev, která převezme vrchol – tím vzniká sbíhavost.
+//  KMEN    – výrazný pohyb do „S“ v rovině pohledu: od země šikmo (sázeno nakloněné), asi ve čtvrtině výšky ohyb
+//            na druhou stranu a pod vrcholem zpět nad patu. Ohýbá se drátem, dokud je kmen tenký, a ohyb se
+//            v dalších zimách doplňuje. Zesílit ho nechá volná půda a „obětní“ větve (část větví každého přeslenu
+//            a vše pod korunou i nad ní), které rostou volně a při vyzvednutí se odstraní. Budoucí patra se
+//            od prvního roku drží jako krátké pahýly s pupeny: zůstanou tenká, živá u kmene a ve světle (obětní
+//            větve se proto u kmene čistí od větviček). Nakonec se kmen zkrátí na boční větev – nový vrchol.
 //  VĚTVE   – spodní třetina kmene holá; první větev do strany, druhá na opačnou stranu, třetí dozadu, a tak dál
 //            do spirály; ve spodních dvou třetinách žádná větev na diváka; z jednoho přeslenu nejvýš dvě a nikdy
 //            dvě proti sobě („závora“); nad sebou ne ve stejném směru; čím níž, tím delší, silnější a víc svěšená.
-//  PATRA   – větev drátem dolů (u modřínu svěšená, konec se zvedá), její větvičky rozložit do jedné plochy;
-//            co roste kolmo nahoru nebo dolů a nejde srovnat, pryč; obrys patra zaoblený, užší ke špičce.
+//  PATRA   – větev se drátuje hned u kmene strmě dolů (dole asi 40° pod vodorovnou, výš méně), dokud je tenká;
+//            vnější část je plošší a mírně střídavě zalomená, takže patro visí pod místem nasazení. Větvičky
+//            rozložit do jedné plochy; obrys patra zaoblený. Pater je málo (3–4 a vrchol), s jasnou mezerou mezi
+//            sebou, nejnižší je nejdelší.
 //  VĚTVENÍ – letorosty během růstu zaštípnout na 2–3 pupeny (druhé rašení ze špičky vylomit, aby se větvička
 //            rozdělila na dvě až tři, ne jen prodloužila); v předjaří loňské dlouhé větvičky zkrátit na 2 pupeny.
 //            Nikdy neřezat do dřeva bez pupenů/svazečků – takový pahýl u modřínu uschne.
@@ -42,16 +45,22 @@ const env = (k: string, d: number) => (process.env[k] !== undefined ? Number(pro
 const CFG = {
   seed: env('SEED', 21), years: env('YEARS', 24),
   height: 45, // cílová výška v cm
-  clear: 0.34, // spodní část kmene bez větví
+  clear: env('CLEAR', 0.38), // spodní část kmene bez větví
   groundUntil: env('GROUND', 7), // do kdy roste ve volné půdě
   potYear: env('POTY', 11), // přesazení do bonsajové misky
   stripBase: env('SBASE', 14), stripPerH: env('SPERH', 0.19), // do jaké vzdálenosti od kmene se čistí obětní větve (cm + podíl výšky stromu)
   step: env('STEP', 8), // roční přírůstek kmene v cm = rozestup pater (modřín větví jen u konce přírůstku)
   pot: process.env.POT ?? 'b-oval-4',
-  reachLow: env('RLOW', 0.42), reachTop: env('RTOP', 0.07), reachExp: env('REXP', 1), // délka pater jako podíl výšky (dole / nahoře)
-  groundReach: env('GREACH', 0.001), // v půdě se budoucí patra každou zimu vracejí na krátký pahýl s pupeny (podíl konečné délky patra)
+  reachLow: env('RLOW', 0.46), reachTop: env('RTOP', 0.07), reachExp: env('REXP', 1), // délka pater jako podíl výšky (dole / nahoře)
+  stubLen: env('STUB', 2), steepPart: env('STEEP', 0.3), // délka pahýlu budoucího patra v půdě (cm); jak velká část délky patra od kmene padá strmě
   domeFrom: env('DOME', 0.84),
-  droopLow: -0.4, droopTop: -0.08, // sklon pater (složka y směru)
+  droopLow: env('DLOW', -0.7), droopTop: env('DTOP', -0.2), // sklon větve hned u kmene (složka y směru: dole asi 40° pod vodorovnou)
+  padDroop: env('PDROOP', 0.38), // vnější část větve a plocha patra jsou plošší (podíl sklonu u kmene)
+  tilt: env('TILT', 22), leanLow: env('LLOW', -0.5), leanMid: env('LMID', 0.8), turnAt: env('TURN', 10), backAt: env('BACK', 29), // pohyb kmene: úhly od svislice (rad, + doprava) a výšky ohybů
+  backGain: env('BGAIN', 3), bendZ: env('BENDZ', 0.4), // jak rázně se vrchol vrací nad patu; přes jakou část úseku se ohyb rozloží
+  domeCurve: env('DCURVE', 0.05),
+  moreManaged: env('MOREM', 1), // o kolik smí být v přeslenu budoucích pater víc než obětních větví
+  maxApex: env('MAXAPEX', 4), maxPads: env('MAXPADS', 4), padGap: env('PADGAP', 4.5), // nejvýš tolik pater pod vrcholem a nejmenší svislý rozestup
   keepAxis: 2.7, keepTwig: env('KTWIG', 1.9), // nejkratší zaštípnutí pokračování větve a postranních letorostů (3 a 2 pupeny)
   longTwig: env('LONGTWIG', 7), // delší loňskou koncovou větvičku v zimě zkrátit na dva pupeny
   axisPart: env('APART', 0.3), axisMax: env('AMAX', 6), twigPart: env('TPART', 0.22), twigMax: env('TMAX', 4.5), // jinak podíl délky patra: kratší letorosty se nechají, samy se u konce rozvětví
@@ -59,7 +68,7 @@ const CFG = {
 /** délka patra podle výšky nasazení: dole nejdelší, k vrcholu se rychle zkracuje (zaoblený obrys koruny) */
 const reachAt = (rel: number) => CFG.height * (CFG.reachTop + (CFG.reachLow - CFG.reachTop) * Math.pow(1 - rel, CFG.reachExp));
 type Fr = ReturnType<typeof computeFrames>;
-interface Pad { b: Shoot; base: Vec3; rel: number; reach: number; out: Vec3; side: Vec3; target: Vec3; n: Vec3; }
+interface Pad { b: Shoot; base: Vec3; rel: number; reach: number; out: Vec3; side: Vec3; target: Vec3; flat: number; n: Vec3; }
 
 class Larch {
   tl = new Timeline(CFG.seed, [], RULES_LATEST, 'larch');
@@ -120,9 +129,10 @@ class Larch {
     if (Math.hypot(d[0], d[2]) < 0.25) d = this.endDir(b);
     const hz = Math.hypot(d[0], d[2]) || 1;
     const out: Vec3 = [d[0] / hz, 0, d[2] / hz];
-    const target = nrm([out[0], lerp(CFG.droopLow, CFG.droopTop, rel), out[2]]);
+    const dy = lerp(CFG.droopLow, CFG.droopTop, rel), hzT = Math.sqrt(1 - dy * dy);
+    const target: Vec3 = [out[0] * hzT, dy, out[2] * hzT], flat = dy * CFG.padDroop;
     const side = nrm(cross([0, 1, 0], out));
-    return { b, base, rel, reach: reachAt(rel), out, side, target, n: nrm(cross(target, side)) };
+    return { b, base, rel, reach: reachAt(rel), out, side, target, flat, n: nrm(cross(nrm([out[0], flat, out[2]]), side)) };
   }
   /** řez je bezpečný, když pod ním zůstane pupen, svazeček nebo živá větvička (jinak pahýl uschne) */
   safeCut(sh: Shoot, t: number, km: Map<number, Shoot[]>): boolean {
@@ -132,15 +142,35 @@ class Larch {
     return Math.round(sh.dormant * t) >= 1;
   }
 
-  /** Kmen: mladé úseky ohnout do protisměrných ohybů (jen dokud jsou ohebné). */
+  /** Kmen: výrazný pohyb do „S“ v rovině pohledu. Od země se naklání doleva, asi ve třetině výšky se stáčí doprava
+   *  a pod vrcholem zpět nad patu. Ohýbá se, dokud je dřevo tenké, a v dalších zimách se ohyb doplňuje (část se
+   *  po sundání drátu vždy vrátí). První dlouhý přírůstek se ohýbá ve dvou místech (drát nasazený v části délky). */
   bendTrunk() {
-    const tr = this.trunk();
-    for (let k = 1; k < tr.length; k++) {
-      const sg = tr[k];
-      if (sg.wire || sg.elong || radiusOf(sg) > 0.5) continue;
-      const side = k % 2 ? 1 : -1, az = 0.5 + k * 0.9;
-      const lean = 0.42;
-      this.wireTo(sg, [Math.sin(lean) * Math.cos(az) * side, Math.cos(lean), Math.sin(lean) * Math.sin(az) * side * 0.5], 0.85, 'Kmen ohnut drátem');
+    const H = CFG.height;
+    for (let pass = 0; pass < 2; pass++) {
+      const fr = this.fr(), tr = this.trunk();
+      for (const sg of tr) {
+        if (sg.parent < 0 || sg.kind !== 'shoot' || sg.wire || sg.elong || radiusOf(sg) > 1.2) continue;
+        const b0 = this.pos(fr, sg, false), b1 = this.pos(fr, sg);
+        if (b0[1] < 4 || b0[1] > H) continue;
+        // dlouhý úsek přes výšku prvního ohybu: spodní část doleva, horní (rozdělená drátem) doprava
+        if (pass === 0 && b0[1] < CFG.turnAt - 3 && b1[1] > CFG.turnAt + 4) {
+          this.wireTo(sg, [Math.sin(CFG.leanLow), Math.cos(CFG.leanLow), 0.06], 0, 'Kmen ohnut drátem doleva');
+          const at = (CFG.turnAt - b0[1]) / (b1[1] - b0[1]);
+          const from = this.s.shoots.find((x) => x.id === sg.id)!.dir, to = nrm([Math.sin(CFG.leanMid), Math.cos(CFG.leanMid), -0.08]);
+          const angle = Math.min(Math.acos(Math.max(-1, Math.min(1, dot(from, to)))), bendLimit(this.s, sg, CFG.bendZ) * 0.9);
+          this.act({ type: 'wire', shoot: sg.id, at, axis: nrm(cross(from, to)), angle, z: CFG.bendZ, label: 'Kmen ohnut drátem doprava' });
+          break; // úseky se změnily, projít znovu
+        }
+        if (pass === 0) continue;
+        const mid = (b0[1] + b1[1]) / 2;
+        let ang: number;
+        if (mid < CFG.turnAt) ang = CFG.leanLow;
+        else if (mid < CFG.backAt) ang = CFG.leanMid;
+        else ang = Math.max(-0.7, Math.min(0.7, Math.atan2(-b0[0] * CFG.backGain, Math.max(4, H - 3 - b0[1])))); // zpět nad patu kmene
+        const target = nrm([Math.sin(ang), Math.cos(ang), mid < CFG.turnAt ? 0.06 : mid < CFG.backAt ? -0.08 : 0.05]);
+        if (Math.acos(Math.min(1, dot(this.endDir(sg), target))) > 0.12) this.wireTo(sg, target, CFG.bendZ, 'Kmen ohnut drátem');
+      }
     }
   }
 
@@ -180,13 +210,16 @@ class Larch {
 
   /** Výška: nic nesmí přerůst cílovou výšku – co ji přesahuje, zkrátit pod ni (obrys vrcholu se drží nízko). */
   capHeight() {
-    const fr = this.fr(), km = this.kidsMap(), H = CFG.height;
+    const fr = this.fr(), km = this.kidsMap(), tr = this.trunk(km);
+    // obrys vrcholu je klenutý: nejvýš nad koncem kmene, do stran klesá
+    const top = this.pos(fr, tr[tr.length - 1]);
+    const lim = (p: Vec3) => CFG.height - CFG.domeCurve * Math.min(10, Math.hypot(p[0] - top[0], p[2] - top[2])) ** 2;
     const cuts: { shoot: number; t: number }[] = [], gone = new Set<number>();
     for (const sh of this.s.shoots) {
       if (sh.dead || sh.parent < 0) continue;
       if (gone.has(sh.parent)) { gone.add(sh.id); continue; }
-      const y0 = this.pos(fr, sh, false)[1], y1 = this.pos(fr, sh)[1];
-      if (y0 > H + 0.2) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); continue; }
+      const p0 = this.pos(fr, sh, false), p1 = this.pos(fr, sh), y0 = p0[1], y1 = p1[1], H = lim(p1);
+      if (y0 > lim(p0) + 0.2) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); continue; }
       if (y1 <= H + 0.6 || sh.elong) continue;
       let t = Math.max(0.12, (H - y0) / Math.max(0.1, y1 - y0));
       while (t < 0.92 && !this.safeCut(sh, t, km)) t += 0.08;
@@ -220,7 +253,7 @@ class Larch {
       this.seen.add(p.b.id);
       const nearM = prim.filter((q) => this.managed.has(q.b.id) && Math.abs(q.y - p.y) < 3.5);
       const nearF = prim.filter((q) => q !== p && this.seen.has(q.b.id) && !this.managed.has(q.b.id) && Math.abs(q.y - p.y) < 3.5);
-      if (nearM.length <= nearF.length && nearM.length < 2 && nearM.every((q) => dAz(q.az, p.az) > 1.2)) this.managed.add(p.b.id);
+      if (nearM.length <= nearF.length + (p.y < H * 0.56 ? CFG.moreManaged : 0) && nearM.length < 3 && nearM.every((q) => dAz(q.az, p.az) > 1.0)) this.managed.add(p.b.id);
     }
   }
 
@@ -254,8 +287,9 @@ class Larch {
     const zone = prim.filter((p) => this.managed.has(p.b.id) && p.y >= H * CFG.clear - 1 && p.y < this.chopY - 1.5);
     type C = (typeof zone)[number] & { a: number; sec: string };
     let best: { yaw: number; kept: C[]; sc: number } | null = null;
-    for (let k = 0; k < 36; k++) {
-      const yaw = (k * 10 * Math.PI) / 180;
+    // pohyb kmene je v rovině x–y: čelní strana smí být jen mírně pootočená (nebo zrcadlově), aby zůstal vidět
+    for (const deg of [0, 10, -10, 20, -20, 30, -30, 180, 170, 190, 160, 200, 150, 210]) {
+      const yaw = (deg * Math.PI) / 180;
       const kept: C[] = [];
       for (const p0 of zone) {
         const a = p0.az - yaw, sn = Math.sin(a), cs = Math.cos(a);
@@ -265,17 +299,19 @@ class Larch {
         const p: C = { ...p0, a, sec };
         const ok = kept.every((q) => {
           const dy = p.y - q.y, d = dAz(a, q.a);
-          if (dy < 2.5) return d > 1.3 && d < 2.5 && kept.filter((r) => p.y - r.y < 2.5).length < 2; // z přeslenu nejvýš dvě, ne proti sobě
-          if (dy < 6) return d > 0.8; // těsně nad sebou ne ve stejném směru
+          if (dy < CFG.padGap) return false; // patra s jasnou mezerou nad sebou, z přeslenu jen jedna větev
+          if (dy < 9) return d > 0.9; // těsně nad sebou ne ve stejném směru
           return true;
         });
-        if (ok) kept.push(p);
+        if (ok && kept.length < CFG.maxPads) kept.push(p);
       }
       if (!kept.length) continue;
       const nL = kept.filter((p) => p.sec === 'L').length, nR = kept.filter((p) => p.sec === 'R').length, nB = kept.filter((p) => p.sec === 'B').length;
-      let sc = Math.min(kept.length, 9) * 10 - 3 * Math.abs(nL - nR) + Math.min(nB, 3) * 3 - (kept[0].y - H * CFG.clear) * 1.5;
+      let sc = (Math.abs(deg) > 90 ? -4 : 0) - Math.abs(Math.abs(deg) > 90 ? Math.abs(deg) - 180 : deg) / 10 + Math.min(kept.length, 9) * 10 - 3 * Math.abs(nL - nR) + Math.min(nB, 3) * 3 - (kept[0].y - H * CFG.clear) * 1.5;
       if (kept[1] && kept[1].sec !== kept[0].sec && kept[1].sec !== 'B') sc += 5;
       if (kept[2] && kept[2].sec === 'B') sc += 3;
+      if (kept[0].sec === 'R') sc += 3;
+      if (kept.some((p) => p !== kept[0] && p.sec !== 'B' && p.sec !== kept[0].sec && p.y - kept[0].y >= CFG.padGap)) sc += 8; // protilehlé patro o něco výš // nejnižší dlouhá větev vpravo, proti náklonu kmene
       sc += Math.abs(Math.cos(kept[0].a)) * 4 + Math.min(4, kept[0].n / 10);
       if (!best || sc > best.sc) best = { yaw, kept, sc };
     }
@@ -285,6 +321,7 @@ class Larch {
       if (keepIds.has(p.b.id)) this.keep.add(p.b.id);
       else this.act({ type: 'cut', shoot: p.b.id, t: 0, label: this.managed.has(p.b.id) ? 'Odstraněna nevybraná větev' : 'Odstraněna obětní větev' });
     }
+    if (process.env.DIAG) console.log('   kandidáti (výška:azimut°):', zone.map((p) => `${p.y.toFixed(0)}:${(p.az * 57.3).toFixed(0)}`).join(' '), '| všechny větve koruny:', prim.filter((p) => p.y > 14 && p.y < 46).map((p) => `${p.y.toFixed(0)}:${(p.az * 57.3).toFixed(0)}${this.managed.has(p.b.id) ? 'm' : ''}`).join(' '));
     if (process.env.DIAG) console.log('   čelní strana: natočení', ((best?.yaw ?? 0) * 180 / Math.PI).toFixed(0), '°, větve:', (best?.kept ?? []).map((p) => `${p.y.toFixed(0)}${p.sec}`).join(' '));
     return ((best?.yaw ?? 0) * 180) / Math.PI;
   }
@@ -298,8 +335,8 @@ class Larch {
     const kept = prim.filter((p) => this.keep.has(p.b.id));
     for (const p of prim.filter((q) => !this.keep.has(q.b.id)).sort((a, c) => radiusOf(c.b) - radiusOf(a.b))) {
       let ok: boolean;
-      if (p.y >= this.chopY - 1) ok = kept.filter((q) => Math.abs(q.y - p.y) < 1.6).every((q) => dAz(q.a, p.a) > 1.0) && kept.filter((q) => Math.abs(q.y - p.y) < 1.6).length < 3;
-      else ok = p.y >= H * CFG.clear && Math.sin(p.a) < 0.72 && kept.every((q) => Math.abs(q.y - p.y) > 4 || (Math.abs(q.y - p.y) > 1.5 && dAz(q.a, p.a) > 1.6));
+      if (p.y >= this.chopY - 1) ok = kept.filter((q) => Math.abs(q.y - p.y) < 1.6).every((q) => dAz(q.a, p.a) > 1.0) && kept.filter((q) => Math.abs(q.y - p.y) < 1.6).length < 2 && kept.filter((q) => q.y >= this.chopY - 1).length < CFG.maxApex;
+      else ok = p.y >= H * CFG.clear && p.y < this.chopY - CFG.padGap && Math.sin(p.a) < 0.72 && kept.filter((q) => q.y < this.chopY - 1).length < CFG.maxPads && kept.every((q) => Math.abs(q.y - p.y) > CFG.padGap + 1.5);
       if (ok) { this.keep.add(p.b.id); kept.push(p); }
       else this.act({ type: 'cut', shoot: p.b.id, t: 0, label: 'Odstraněn výhon z kmene' });
     }
@@ -311,21 +348,29 @@ class Larch {
     const fr = this.fr(), own = this.owner(), by = new Map(this.s.shoots.map((x) => [x.id, x] as const));
     const pads = new Map<number, Pad>();
     for (const b of prims) pads.set(b.id, this.pad(b, fr));
-    const axis = new Set<number>(); // osa větve: úseky navazující za sebou
+    const axis = new Set<number>(), axisIdx = new Map<number, number>(); // osa větve: úseky navazující za sebou
     for (const sh of this.s.shoots.slice()) {
       const o = own.get(sh.id);
       if (o === undefined || !ids.has(o) || sh.dead || sh.elong || sh.wire) { if (sh.id === o) axis.add(sh.id); continue; }
       const g = pads.get(o)!;
       if (sh.id === o) {
         axis.add(sh.id);
-        if (radiusOf(sh) < 1.1 && Math.acos(Math.min(1, dot(this.endDir(sh), g.target))) > 0.22) this.wireTo(sh, g.target, 0.7, 'Větev nadrátována dolů do patra');
+        // hned u kmene dolů: zlom v nasazení, dokud je větev tenká; silnější už jen obloukem
+        if (radiusOf(sh) < 1.1 && Math.acos(Math.min(1, dot(this.endDir(sh), g.target))) > 0.2) this.wireTo(sh, g.target, radiusOf(sh) < 0.45 && !sh.arc ? 0 : 0.7, 'Větev nadrátována od kmene dolů');
+        axisIdx.set(sh.id, 0);
         continue;
       }
       if (axis.has(sh.parent) && sh.isMain && sh.attachT > 0.9) {
         axis.add(sh.id);
+        const ai = (axisIdx.get(sh.parent) ?? 0) + 1, zig = ai % 2 ? 1 : -1;
+        axisIdx.set(sh.id, ai);
         // pokračování osy: ven od kmene, plošeji než pata větve (konec větve se zvedá), s trochou původního pohybu
         const e = this.endDir(sh), hz: Vec3 = [e[0], 0, e[2]];
-        const t = nrm([g.out[0] * 0.75 + hz[0] * 0.3, g.target[1] * 0.55, g.out[2] * 0.75 + hz[2] * 0.3]);
+        void hz;
+        // mírné střídavé zalomení do stran a nahoru/dolů – větev nemá být rovná jako pravítko
+        const p0 = this.pos(fr, sh, false), near = Math.hypot(p0[0] - g.base[0], p0[2] - g.base[2]) < CFG.steepPart * g.reach;
+        const t = near ? nrm([g.target[0] + g.side[0] * 0.2 * zig, g.target[1], g.target[2] + g.side[2] * 0.2 * zig])
+          : nrm([g.out[0] + g.side[0] * 0.32 * zig, g.flat + 0.1 * zig, g.out[2] + g.side[2] * 0.32 * zig]);
         if (radiusOf(sh) < 0.9 && Math.acos(Math.min(1, dot(e, t))) > 0.25) this.wireTo(sh, t, sh.len > 2.5 ? 0.6 : 0, 'Pokračování větve srovnáno do patra');
         continue;
       }
@@ -346,7 +391,17 @@ class Larch {
     const fr = this.fr(), km = this.kidsMap(), sp = speciesOf(this.s), yr = this.year;
     for (const b of prims) {
       if (b.dead) continue;
-      const g = this.pad(b, fr), R = g.reach * (this.lifted ? 1 : CFG.groundReach);
+      if (!this.lifted) {
+        // v půdě: budoucí patro se každou zimu vrací na krátký pahýl s pupeny (zůstane tenké, živé a ve světle)
+        const c0: { shoot: number; t: number }[] = (km.get(b.id) ?? []).map((k) => ({ shoot: k.id, t: 0 }));
+        // i pahýl se pokaždé o kousek zkrátí: řez nad svazečkem na něm probudí nový pupen, bez toho by časem oslepl
+        let t = Math.min(0.93, CFG.stubLen / b.len);
+        while (t < 0.95 && !this.safeCut(b, t, new Map())) t += 0.1;
+        if (t < 0.95 && !b.elong) c0.push({ shoot: b.id, t });
+        if (c0.length) this.act({ type: 'cutMany', cuts: c0, label: 'Budoucí patro zkráceno na pahýl s pupeny' });
+        continue;
+      }
+      const g = this.pad(b, fr), R = g.reach;
       const inside = (p: Vec3) => { const d = sub(p, g.base), u = dot(d, g.out), v = dot(d, g.side); return ((u - 0.46 * R) / (0.54 * R)) ** 2 + (v / (0.44 * R)) ** 2 <= 1; };
       const cuts: { shoot: number; t: number }[] = [];
       const gone = new Set<number>();
@@ -433,7 +488,7 @@ class Larch {
     const tr = this.trunk();
     console.log(`  ${String(y + 1).padStart(2)}. rok: ${q.height.toFixed(0).padStart(3)} cm, kmen ${(q.baseDiameter * 10).toFixed(0).padStart(2)} mm, výhonů ${String(q.shoots).padStart(4)}, konců ${String(tips).padStart(4)}, větví ${pr.length}, jehlic ${q.needles}, kořeny ${(rootFill(this.s) * 100).toFixed(0)} %, ${this.s.pot}, prod ${this.s.production.toFixed(0)} cap ${(this.s.rootCap ?? 0).toFixed(0)} síla ${(this.s.vigor ?? 1).toFixed(2)} roots ${this.s.roots.toFixed(0)} stres ${this.s.stress.toFixed(2)}`);
     if (process.env.DIAG === '2' || y === CFG.years - 1) {
-      console.log('     kmen ø mm po úsecích:', tr.map((t) => `${this.pos(fr, t, false)[1].toFixed(0)}:${(radiusOf(t) * 20).toFixed(0)}`).join(' '));
+      console.log('     kmen ø mm po úsecích:', tr.map((t) => `${this.pos(fr, t, false)[1].toFixed(0)}:${(radiusOf(t) * 20).toFixed(0)}`).join(' '), '| x a náklon konce:', tr.map((t) => `${this.pos(fr, t, false)[0].toFixed(1)}/${(Math.atan2(this.endDir(t)[0], this.endDir(t)[1]) * 57.3).toFixed(0)}°${t.wire ? 'w' : ''}`).join(' '));
       for (const b of pr.sort((a, c) => this.pos(fr, a, false)[1] - this.pos(fr, c, false)[1])) {
         const sub2 = this.s.shoots.filter((x) => !x.dead && own.get(x.id) === b.id);
         const tp = sub2.filter((x) => !hasKid.has(x.id));
@@ -441,7 +496,7 @@ class Larch {
         const lt = tp.map((x) => x.light).sort((a, c) => a - c);
         const p0 = this.pos(fr, b, false);
         let ext = 0; for (const x of sub2) { const p = this.pos(fr, x); ext = Math.max(ext, Math.hypot(p[0] - p0[0], p[2] - p0[2])); }
-        console.log(`     ${this.keep.has(b.id) ? '*' : ' '} větev ${String(b.id).padStart(6)} y ${p0[1].toFixed(0).padStart(3)} az ${(Math.atan2(b.dir[2], b.dir[0]) * 57.3).toFixed(0).padStart(4)}° ø ${(radiusOf(b) * 20).toFixed(1).padStart(4)} mm, dosah ${ext.toFixed(0).padStart(2)} cm, výhonů ${String(sub2.length).padStart(4)}, konců ${String(tp.length).padStart(4)}, jehlic ${String(ndl).padStart(4)}, světlo min ${(lt[0] ?? 0).toFixed(2)} med ${(lt[lt.length >> 1] ?? 0).toFixed(2)}`);
+        console.log(`     ${this.keep.has(b.id) ? '*' : ' '} větev ${String(b.id).padStart(6)} y ${p0[1].toFixed(0).padStart(3)} az ${(Math.atan2(b.dir[2], b.dir[0]) * 57.3).toFixed(0).padStart(4)}° ø ${(radiusOf(b) * 20).toFixed(1).padStart(4)} mm, dosah ${ext.toFixed(0).padStart(2)} cm, výhonů ${String(sub2.length).padStart(4)}, konců ${String(tp.length).padStart(4)}, jehlic ${String(ndl).padStart(4)}, světlo min ${(lt[0] ?? 0).toFixed(2)} med ${(lt[lt.length >> 1] ?? 0).toFixed(2)}, sklon ${(Math.asin(b.dir[1]) * 57.3).toFixed(0)}°/${(Math.asin(this.endDir(b)[1]) * 57.3).toFixed(0)}°${b.wire ? ' drát ' + b.wire.set.toFixed(2) : ''} dl ${b.len.toFixed(1)}`);
       }
     }
   }
@@ -452,7 +507,7 @@ class Larch {
       // --- předjaří (pupeny ještě nenalévají): přesazení, řez a drát v bezlistém stavu
       this.go(y, 48);
       if (this.s.stage === 'dead') { console.log('strom uhynul v roce', y); break; }
-      if (y === 1) this.act({ type: 'repot', pot: 'ground', potId: 'ground', prune: 0, tiltZ: 12, label: 'Vysazeno do volné půdy, mírně šikmo' });
+      if (y === 1) this.act({ type: 'repot', pot: 'ground', potId: 'ground', prune: 0, tiltZ: CFG.tilt, label: 'Vysazeno do volné půdy, šikmo' });
       if (y === CFG.groundUntil) {
         this.chop();
         const yaw = this.liftSelect();
@@ -484,6 +539,14 @@ class Larch {
       this.unwire();
       if (pot && this.s.weeds?.length) this.act({ type: 'weed', label: 'Vypleto' });
       this.diag(y);
+    }
+    // --- poslední předjaří: úklid před výstavou (suché větvičky, obrys), bez nového drátu
+    this.go(CFG.years, 48);
+    if (this.s.stage !== 'dead') {
+      if (this.s.shoots.some((x) => x.dead)) this.act({ type: 'cleanDead', label: 'Odstraněny suché větve' });
+      this.unwire();
+      this.capHeight();
+      this.winterCut(this.primaries(), false);
     }
     this.go(CFG.years, 60); // předjaří: bez jehlic, je vidět stavba větví
     return this;
