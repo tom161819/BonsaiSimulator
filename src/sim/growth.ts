@@ -160,7 +160,14 @@ function runBudSet(s: State) {
   const sp = speciesOf(s), leafy = sp.kind === 'leafy';
   // v5: semenáček a mladý stromek mají na jednotku olistění výrazně větší přírůst; s velikostí koruny výhoda mizí
   const juv = leafy && s.rules >= 5 ? 1 + sp.juvenile / (1 + prod / P.juvenileScale) : 1;
-  const G = prod * (leafy ? sp.growthPerFoliage : P.growthPerFoliage) * juv * potGrowth(s)
+  // v18 (olistěné druhy): strom po silném řezu neobráží jen podle toho, co mu zbylo, ale i ze zásob
+  let prodG = prod;
+  if (leafy && s.rules >= 18) {
+    const mem = s.stored ?? 0;
+    prodG = Math.max(prod, P.reserveUse18 * mem);
+    s.stored = Math.max(prod, mem * P.reserveDecay18);
+  }
+  const G = prodG * (leafy ? sp.growthPerFoliage : P.growthPerFoliage) * juv * potGrowth(s)
     * rootBoundFactor(s) * potExhaust(s) * (1 - P.stressGrowthLoss * Math.min(1, s.stress));
   s.budget = G;
 

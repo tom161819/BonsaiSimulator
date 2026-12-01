@@ -97,6 +97,8 @@ export interface State {
   pendingFlush?: number;
   /** v14: uvolnění vrcholové dominance po zkrácení vrcholu (0..1); spotřebuje se při zakládání pupenů */
   release?: number;
+  /** v18: zásoby – nedávná produkce olistění, ze které strom po silném řezu obráží; rok od roku se vyčerpávají */
+  stored?: number;
   /** verze pravidel růstu: 1 = původní, 2 = po úpravě misek, větvení a náhrady vrcholu, 3 = navíc soběstačnost větví,
    *  4 = pahýl listnáče obráží více pupeny po celé délce, ne jedním u řezu,
    *  5 = mladé listnáče a modřín rostou výrazně rychleji (mladistvá vitalita) */

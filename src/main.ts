@@ -11,7 +11,7 @@ import { BACKDROPS, TABLES, loadSettings, saveSettings } from './scenery';
 import type { Quality } from './scenery';
 import { dateOf } from './sim/climate';
 import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf } from './sim/util';
-import type { Action, ActionInput, PotType, State, Vec3 } from './sim/types';
+import type { Action, ActionInput, PotType, Shoot, State, Vec3 } from './sim/types';
 import { bendShoot, deadwood, splitShoot, wholeBranch } from './sim/actions';
 import { computeLeafLight } from './sim/light';
 import { createKeyHints } from './keyhints';
@@ -1066,8 +1066,10 @@ $('weedAll').onclick = () => {
 function pinchList(s: State): { shoot: number; t: number }[] {
   const sp = speciesOf(s), yr = yearOf(s.day);
   if (sp.kind !== 'leafy') return [];
-  return s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order > 0 && !q.tipCut && q.len > 3.2 * sp.internode)
-    .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (2.3 * sp.internode) / q.len)) }));
+  // rostoucí letorost se měří konečnou délkou, na kterou by dorostl – jinak by po zaštípnutí v červnu zůstal dlouhý
+  const full = (q: Shoot) => (q.elong ? Math.max(q.len, q.targetLen) : q.len);
+  return s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order > 0 && !q.tipCut && full(q) > 3.2 * sp.internode)
+    .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (2.3 * sp.internode) / full(q))) }));
 }
 $('pinchAll').onclick = () => {
   const cuts = pinchList(tl.state);
