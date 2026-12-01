@@ -1,54 +1,97 @@
-// „Zahradník modřínů“: vypěstuje modřín ve stylu volně vzpřímeném se svěšenými patry stejnými zásahy, jaké má
-// hráč (řez, zaštipování, drát, přesazení), a uloží hru + kód pro „Importovat sbírku z kódu“.
-//   node scripts/run.mjs scripts/larch.ts [výstup.json]     (DIAG=1 vypíše stav po letech)
-// Zásady, kterými se řídí:
-//  - kmen: v mládí ohnout drátem do mírných protisměrných ohybů, v půdě nechat zesílit, pak zkrátit na cílovou výšku
-//  - větve: spodní třetina kmene holá, větve střídavě do stran a dozadu, čím níž, tím delší a víc svěšené
-//  - drát: v bezlistém stavu; hlavní větev dolů, její větvičky do jedné plochy (patra), drát sundat, než zaroste
-//  - zaštipování: letorosty během růstu na 2 pupeny; v zimě loňské větvičky zkrátit na 2–3 pupeny (dělení po dvou)
+// „Zahradník modřínů“: vypěstuje modřín ve stylu volně vzpřímeném (mojogi) se svěšenými plochými patry stejnými
+// zásahy, jaké má hráč (řez, zaštipování, drát, přesazení, pletí), a uloží hru + kód pro „Importovat sbírku z kódu“.
+//   node scripts/run.mjs scripts/larch.ts [výstup.json]     (DIAG=1 vypíše stav po letech, SEED=n jiné semínko)
+//
+// Zásady převzaté z bonsajové praxe (zdroje: bonsai4me.com – Larix species guide; bonsaimirai.com – Japanese larch;
+// bonsaiempire.com – fórum „Pruning“; evergreengardenworks.com/rules.htm; bonsainut.com – vlákna „Larch ramification“):
+//  KMEN    – v mládí ohnout drátem do mírných protisměrných ohybů a nechat zesílit ve volné půdě. Sílu mu dávají
+//            „obětní“ větve (zhruba polovina větví každého přeslenu a vše pod korunou i nad ní), které rostou volně
+//            a při vyzvednutí se odstraní. Budoucí patra se od prvního roku zaštipují nakrátko: zůstanou tenká,
+//            živá u kmene a ve světle (obětní větve se proto u kmene čistí od větviček, aby je nestínily).
+//            Nakonec se kmen zkrátí na boční větev, která převezme vrchol – tím vzniká sbíhavost.
+//  VĚTVE   – spodní třetina kmene holá; první větev do strany, druhá na opačnou stranu, třetí dozadu, a tak dál
+//            do spirály; ve spodních dvou třetinách žádná větev na diváka; z jednoho přeslenu nejvýš dvě a nikdy
+//            dvě proti sobě („závora“); nad sebou ne ve stejném směru; čím níž, tím delší, silnější a víc svěšená.
+//  PATRA   – větev drátem dolů (u modřínu svěšená, konec se zvedá), její větvičky rozložit do jedné plochy;
+//            co roste kolmo nahoru nebo dolů a nejde srovnat, pryč; obrys patra zaoblený, užší ke špičce.
+//  VĚTVENÍ – letorosty během růstu zaštípnout na 2–3 pupeny (druhé rašení ze špičky vylomit, aby se větvička
+//            rozdělila na dvě až tři, ne jen prodloužila); v předjaří loňské dlouhé větvičky zkrátit na 2 pupeny.
+//            Nikdy neřezat do dřeva bez pupenů/svazečků – takový pahýl u modřínu uschne.
+//  DRÁT    – v bezlistém stavu před rašením; sundat, než zaroste (modřín tloustne rychle).
+//  KOŘENY  – přesazovat jen v předjaří před rašením, kořeny krátit nejvýš o třetinu a ne každý rok.
+//  VRCHOL  – hustý, zaoblený, z krátkých pater kolem dokola; drží se nízko a prosvětlený, aby nestínil spodní patra
+//            (modřín je světlomilný – zastíněná větev rychle odumře).
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Timeline } from '../src/sim/timeline';
 import { RULES_LATEST } from '../src/sim/params';
-import { YEAR, bendLimit, computeFrames, radiusOf, rootFill, stats } from '../src/sim/util';
+import { YEAR, bendLimit, computeFrames, radiusOf, rootFill, rotate, stats } from '../src/sim/util';
 import { speciesOf } from '../src/sim/species';
 import type { ActionInput, Shoot, Vec3 } from '../src/sim/types';
 
 const nrm = (v: Vec3): Vec3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const dAz = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const env = (k: string, d: number) => (process.env[k] !== undefined ? Number(process.env[k]) : d);
 
 const CFG = {
-  seed: Number(process.env.SEED ?? 21), years: 24,
-  height: 46, // cílová výška v cm
-  clear: 0.36, // spodní část kmene bez větví
-  groundUntil: 7, // do kdy roste ve volné půdě
-  potYear: 11,
-  step: 8, // roční přírůstek kmene v cm = rozestup pater (modřín větví jen u konce přírůstku) // přesazení do bonsajové misky
-  pot: 'b-oval-6',
-  spacing: 3.2, // nejmenší rozestup větví na kmeni (cm)
-  maxBranches: 11,
-  reachLow: 0.5, reachTop: 0.12, // délka pater jako podíl výšky (dole / nahoře)
-  droopLow: -0.55, droopTop: -0.15, // sklon pater (složka y směru)
-  keepTwig: 2.6, // na kolik pupenů se v zimě zkracují loňské větvičky
+  seed: env('SEED', 21), years: env('YEARS', 24),
+  height: 45, // cílová výška v cm
+  clear: 0.34, // spodní část kmene bez větví
+  groundUntil: env('GROUND', 7), // do kdy roste ve volné půdě
+  potYear: env('POTY', 11), // přesazení do bonsajové misky
+  stripBase: env('SBASE', 14), stripPerH: env('SPERH', 0.19), // do jaké vzdálenosti od kmene se čistí obětní větve (cm + podíl výšky stromu)
+  step: env('STEP', 8), // roční přírůstek kmene v cm = rozestup pater (modřín větví jen u konce přírůstku)
+  pot: process.env.POT ?? 'b-oval-4',
+  reachLow: env('RLOW', 0.42), reachTop: env('RTOP', 0.07), reachExp: env('REXP', 1), // délka pater jako podíl výšky (dole / nahoře)
+  groundReach: env('GREACH', 0.001), // v půdě se budoucí patra každou zimu vracejí na krátký pahýl s pupeny (podíl konečné délky patra)
+  domeFrom: env('DOME', 0.84),
+  droopLow: -0.4, droopTop: -0.08, // sklon pater (složka y směru)
+  keepAxis: 2.7, keepTwig: env('KTWIG', 1.9), // nejkratší zaštípnutí pokračování větve a postranních letorostů (3 a 2 pupeny)
+  longTwig: env('LONGTWIG', 7), // delší loňskou koncovou větvičku v zimě zkrátit na dva pupeny
+  axisPart: env('APART', 0.3), axisMax: env('AMAX', 6), twigPart: env('TPART', 0.22), twigMax: env('TMAX', 4.5), // jinak podíl délky patra: kratší letorosty se nechají, samy se u konce rozvětví
 };
+/** délka patra podle výšky nasazení: dole nejdelší, k vrcholu se rychle zkracuje (zaoblený obrys koruny) */
+const reachAt = (rel: number) => CFG.height * (CFG.reachTop + (CFG.reachLow - CFG.reachTop) * Math.pow(1 - rel, CFG.reachExp));
+type Fr = ReturnType<typeof computeFrames>;
+interface Pad { b: Shoot; base: Vec3; rel: number; reach: number; out: Vec3; side: Vec3; target: Vec3; n: Vec3; }
 
 class Larch {
   tl = new Timeline(CFG.seed, [], RULES_LATEST, 'larch');
+  keep = new Set<number>(); // vybrané hlavní větve (po vyzvednutí z půdy)
+  lifted = false;
+  managed = new Set<number>(); // v půdě: větve vedené jako budoucí patra (ostatní jsou obětní a jen živí kmen)
+  seen = new Set<number>();
+  stubs: number[] = []; // větve, které se po vyrašení zkrátí na krátký pahýl se dvěma svazečky
+  chopY = CFG.height * 0.86; // výška, kde byl kmen zkrácen na boční větev (nad ní je vrchol)
+  pinched: number[] = []; // letos zaštípnuté letorosty (kvůli vylomení druhého rašení)
   get s() { return this.tl.state; }
   go(y: number, doy: number) { this.tl.seek(y * YEAR + doy); }
+  /** první den roku, kdy teplotní suma dosáhne dané hodnoty (pěstitel se řídí vývojem stromu, ne kalendářem) */
+  goGdd(y: number, gdd: number, from = 100) { this.go(y, from); while (this.s.gdd < gdd && this.s.day < (y + 1) * YEAR - 100) this.tl.seek(this.s.day + 1); }
   act(a: ActionInput) { this.tl.act(a); }
   get year() { return Math.floor(this.s.day / YEAR); }
-  kids(id: number) { return this.s.shoots.filter((x) => x.parent === id && !x.dead); }
-  trunk(): Shoot[] {
+  kidsMap(): Map<number, Shoot[]> { const m = new Map<number, Shoot[]>(); for (const x of this.s.shoots) if (!x.dead) { let l = m.get(x.parent); if (!l) m.set(x.parent, (l = [])); l.push(x); } return m; }
+  trunk(km = this.kidsMap()): Shoot[] {
     const out: Shoot[] = [];
     let cur: Shoot | undefined = this.s.shoots[0];
-    while (cur && !cur.dead) { out.push(cur); cur = this.kids(cur.id).find((k) => k.isMain && k.attachT > 0.98) ?? this.kids(cur.id).filter((k) => k.isMain).sort((a, b) => b.attachT - a.attachT)[0]; }
+    while (cur && !cur.dead) { out.push(cur); const k: Shoot[] = km.get(cur.id) ?? []; cur = k.find((x) => x.isMain && x.attachT > 0.98) ?? k.filter((x) => x.isMain).sort((a, b) => b.attachT - a.attachT)[0]; }
     return out;
   }
-  subtree(id: number): Set<number> { const set = new Set<number>([id]); for (const x of this.s.shoots) if (set.has(x.parent)) set.add(x.id); return set; }
+  /** pro každý živý výhon id hlavní větve, ke které patří (kmen: -1) */
+  owner(): Map<number, number> {
+    const tr = new Set(this.trunk().map((x) => x.id)), m = new Map<number, number>();
+    for (const x of this.s.shoots) { if (x.dead) continue; m.set(x.id, tr.has(x.id) ? -1 : tr.has(x.parent) ? x.id : m.get(x.parent) ?? -2); }
+    return m;
+  }
   fr() { return computeFrames(this.s); }
-  pos(fr: ReturnType<typeof computeFrames>, sh: Shoot, tip = true): Vec3 { const i = fr.index.get(sh.id)! * 3, a = tip ? fr.tip : fr.base; return [a[i], a[i + 1], a[i + 2]]; }
+  pos(fr: Fr, sh: Shoot, tip = true): Vec3 { const i = fr.index.get(sh.id)! * 3, a = tip ? fr.tip : fr.base; return [a[i], a[i + 1], a[i + 2]]; }
+  endDir(sh: Shoot): Vec3 { return sh.arc ? nrm(rotate(sh.dir, sh.arc.axis, sh.arc.angle)) : sh.dir; }
 
   wireTo(sh: Shoot, target: Vec3, z: number, label: string) {
     if (sh.dead || sh.elong || sh.wire || sh.parent < 0) return false;
@@ -61,7 +104,7 @@ class Larch {
   }
   unwire(all = false) {
     for (const sh of this.s.shoots.filter((x) => x.wire && !x.dead)) {
-      if (all || sh.wire!.set >= 0.9 || sh.area > sh.wire!.area0 * 1.25 || sh.scar) this.act({ type: 'unwire', shoot: sh.id, label: 'Sundán drát' });
+      if (all || sh.wire!.set >= 0.9 || sh.area > sh.wire!.area0 * 1.3 || sh.scar) this.act({ type: 'unwire', shoot: sh.id, label: 'Sundán drát' });
     }
   }
 
@@ -69,6 +112,24 @@ class Larch {
   primaries(): Shoot[] {
     const tr = new Set(this.trunk().map((x) => x.id));
     return this.s.shoots.filter((x) => !x.dead && !tr.has(x.id) && tr.has(x.parent));
+  }
+  relOf(y: number) { return clamp01((y / CFG.height - CFG.clear) / (1 - CFG.clear)); }
+  pad(b: Shoot, fr: Fr): Pad {
+    const base = this.pos(fr, b, false), rel = this.relOf(base[1]);
+    let d = b.dir;
+    if (Math.hypot(d[0], d[2]) < 0.25) d = this.endDir(b);
+    const hz = Math.hypot(d[0], d[2]) || 1;
+    const out: Vec3 = [d[0] / hz, 0, d[2] / hz];
+    const target = nrm([out[0], lerp(CFG.droopLow, CFG.droopTop, rel), out[2]]);
+    const side = nrm(cross([0, 1, 0], out));
+    return { b, base, rel, reach: reachAt(rel), out, side, target, n: nrm(cross(target, side)) };
+  }
+  /** řez je bezpečný, když pod ním zůstane pupen, svazeček nebo živá větvička (jinak pahýl uschne) */
+  safeCut(sh: Shoot, t: number, km: Map<number, Shoot[]>): boolean {
+    if ((km.get(sh.id) ?? []).some((k) => k.attachT <= t) || sh.buds.some((b) => b.t <= t)) return true;
+    if (sh.dormant === undefined) return true;
+    if (this.year > sh.bornYear && Math.round(sh.needleCount * t) >= 1) return true;
+    return Math.round(sh.dormant * t) >= 1;
   }
 
   /** Kmen: mladé úseky ohnout do protisměrných ohybů (jen dokud jsou ohebné). */
@@ -83,149 +144,359 @@ class Larch {
     }
   }
 
-  /** Výška: kmen nad cílovou výškou zkrátit na nejbližší větev pod ní; vrchol pak tvoří poslední větev. */
+  /** Zkrácení kmene na boční větev, která převezme vrchol (sbíhavý přechod místo pahýlu). */
+  chop() {
+    const fr = this.fr(), km = this.kidsMap(), tr = this.trunk(km), H = CFG.height;
+    let best: { c: Shoot; p: Shoot; sc: number } | null = null;
+    for (const p of tr) for (const c of km.get(p.id) ?? []) {
+      if (c.isMain && c.attachT > 0.98) continue;
+      const b0 = this.pos(fr, c, false), y = b0[1];
+      if (y < H * 0.74 || y > H * 0.93) continue;
+      // nový vrchol má mířit zpět nad patu kmene a nesmí být moc silný ani mrtvý pahýl
+      const e = this.endDir(c), hz = Math.hypot(b0[0], b0[2]) || 1;
+      const toward = -(e[0] * b0[0] + e[2] * b0[2]) / hz;
+      const sc = toward * 2 + e[1] - Math.abs(y - H * 0.85) / 4 - (Math.abs(e[2]) > 0.7 ? 0.5 : 0) + (this.managed.has(c.id) ? 6 : 0);
+      if (!best || sc > best.sc) best = { c, p, sc };
+    }
+    if (!best) { this.topTrunk(); return; }
+    this.chopY = this.pos(fr, best.c, false)[1];
+    this.act({ type: 'cut', shoot: best.p.id, t: Math.min(0.999, best.c.attachT + 0.004), label: 'Kmen zkrácen na boční větev – nový vrchol' });
+    if (!this.managed.has(best.c.id)) this.stubs.push(best.c.id);
+  }
+
+  /** Výška: vrchol nad cílovou výškou zkrátit (na větvičku pod řezem). */
   topTrunk() {
-    const fr = this.fr(), tr = this.trunk();
+    const fr = this.fr(), km = this.kidsMap(), tr = this.trunk(km);
     for (let i = 1; i < tr.length; i++) {
-      if (this.pos(fr, tr[i], false)[1] >= CFG.height * 0.92) { this.act({ type: 'cut', shoot: tr[i].id, t: 0, label: 'Kmen zkrácen na cílovou výšku' }); return; }
-      const top = this.pos(fr, tr[i])[1];
-      if (top > CFG.height) {
-        const t = Math.max(0.15, (CFG.height - this.pos(fr, tr[i], false)[1]) / Math.max(0.1, top - this.pos(fr, tr[i], false)[1]));
+      const y0 = this.pos(fr, tr[i], false)[1], top = this.pos(fr, tr[i])[1];
+      if (y0 >= CFG.height - 0.3) { this.act({ type: 'cut', shoot: tr[i].id, t: 0, label: 'Vrchol zkrácen na cílovou výšku' }); return; }
+      if (top > CFG.height + 0.5 && !tr[i].elong) {
+        let t = Math.max(0.15, (CFG.height - y0) / Math.max(0.1, top - y0));
+        while (t < 0.92 && !this.safeCut(tr[i], t, km)) t += 0.08;
         if (t < 0.92) { this.act({ type: 'cut', shoot: tr[i].id, t, label: 'Vrchol zkrácen na cílovou výšku' }); return; }
       }
     }
   }
 
-  /** Výběr větví: holý spodek, rozestupy, střídání stran; přebytečné pryč. */
-  select(final: boolean) {
-    const fr = this.fr();
-    const H = Math.min(CFG.height, Math.max(10, stats(this.s).height));
-    const prim = this.primaries().map((b) => ({ b, y: this.pos(fr, b, false)[1], az: Math.atan2(b.dir[2], b.dir[0]), r: radiusOf(b) })).sort((a, c) => a.y - c.y);
-    void H;
-    const dAz = (a: number, b2: number) => Math.abs(Math.atan2(Math.sin(a - b2), Math.cos(a - b2)));
-    if (!final) return;
-    // modřín větví v přeslenech u konce ročního přírůstku: v každém nechat 2–3 větve do různých stran,
-    // nad sebou ne ve stejném směru; spodek kmene holý
-    const whorls: (typeof prim)[] = [];
-    for (const p of prim) { const w = whorls[whorls.length - 1]; if (w && p.y - w[0].y < 4) w.push(p); else whorls.push([p]); }
-    if (process.env.DIAG) console.log('   přesleny:', whorls.map((w) => `${w[0].y.toFixed(0)}cm×${w.length}`).join(' '));
-    let below: typeof prim = [];
-    for (const w of whorls) {
-      const low = w[0].y < CFG.height * CFG.clear;
-      const keep: typeof prim = [];
-      for (const p of w.slice().sort((a, c) => c.r - a.r)) {
-        const front = Math.abs(dAz(p.az, Math.PI / 2)) < 0.35 && p.y < CFG.height * 0.7; // větev mířící na diváka zakrývá kmen
-        const ok = !low && !front && keep.length < (p.y > CFG.height * 0.8 ? 4 : 3) && keep.every((q) => dAz(q.az, p.az) > 1.0) && below.every((q) => dAz(q.az, p.az) > 0.35);
-        if (ok) keep.push(p);
-        else this.act({ type: 'cut', shoot: p.b.id, t: 0, label: low ? 'Odstraněna větev ze spodku kmene' : front ? 'Odstraněna větev mířící dopředu' : 'Odstraněna přebytečná větev přeslenu' });
+  /** Výška: nic nesmí přerůst cílovou výšku – co ji přesahuje, zkrátit pod ni (obrys vrcholu se drží nízko). */
+  capHeight() {
+    const fr = this.fr(), km = this.kidsMap(), H = CFG.height;
+    const cuts: { shoot: number; t: number }[] = [], gone = new Set<number>();
+    for (const sh of this.s.shoots) {
+      if (sh.dead || sh.parent < 0) continue;
+      if (gone.has(sh.parent)) { gone.add(sh.id); continue; }
+      const y0 = this.pos(fr, sh, false)[1], y1 = this.pos(fr, sh)[1];
+      if (y0 > H + 0.2) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); continue; }
+      if (y1 <= H + 0.6 || sh.elong) continue;
+      let t = Math.max(0.12, (H - y0) / Math.max(0.1, y1 - y0));
+      while (t < 0.92 && !this.safeCut(sh, t, km)) t += 0.08;
+      if (t >= 0.92) continue;
+      cuts.push({ shoot: sh.id, t });
+      for (const k of km.get(sh.id) ?? []) if (k.attachT > t) gone.add(k.id);
+    }
+    if (cuts.length) this.act({ type: 'cutMany', cuts, label: `Vrchol zkrácen na cílovou výšku (${cuts.length})` });
+  }
+
+  /** Vrchol: nový vůdčí výhon srovnat nad patu kmene. */
+  wireApex() {
+    const fr = this.fr(), tr = this.trunk();
+    for (const sg of tr) {
+      const b0 = this.pos(fr, sg, false);
+      if (b0[1] < this.chopY - 0.5 || sg.wire || sg.elong || radiusOf(sg) > 0.6 || sg.parent < 0) continue;
+      const k = Math.min(0.45, Math.hypot(b0[0], b0[2]) * 0.05), hz = Math.hypot(b0[0], b0[2]) || 1;
+      const target = nrm([(-b0[0] / hz) * k, 1, (-b0[2] / hz) * k]);
+      if (Math.acos(Math.min(1, dot(this.endDir(sg), target))) > 0.3) this.wireTo(sg, target, 0.8, 'Vrchol srovnán drátem');
+    }
+  }
+
+  /** V půdě: z nových větví budoucí koruny vybrat zhruba polovinu (do různých stran) jako budoucí patra – ta se od
+   *  začátku zaštipují, zůstanou tenká a větví se u kmene. Ostatní jsou obětní: rostou volně a zesilují kmen. */
+  chooseManaged() {
+    const fr = this.fr(), H = CFG.height;
+    const prim = this.primaries().map((b) => ({ b, y: this.pos(fr, b, false)[1], az: Math.atan2(b.dir[2], b.dir[0]) }))
+      .filter((p) => p.y >= H * CFG.clear - 1 && p.y <= H + 1).sort((a, c) => a.y - c.y);
+    for (const p of prim) {
+      if (this.seen.has(p.b.id)) continue;
+      this.seen.add(p.b.id);
+      const nearM = prim.filter((q) => this.managed.has(q.b.id) && Math.abs(q.y - p.y) < 3.5);
+      const nearF = prim.filter((q) => q !== p && this.seen.has(q.b.id) && !this.managed.has(q.b.id) && Math.abs(q.y - p.y) < 3.5);
+      if (nearM.length <= nearF.length && nearM.length < 2 && nearM.every((q) => dAz(q.az, p.az) > 1.2)) this.managed.add(p.b.id);
+    }
+  }
+
+  /** V půdě: obětní větve a vrchol nesmějí stínit budoucí patra (modřín zastíněné větve shazuje) – jejich olistění
+   *  se drží dál od kmene: větvičky obětních větví blízko kmene a větve těsně nad korunou pryč. */
+  stripSacrifice() {
+    const fr = this.fr(), H = CFG.height, own = this.owner(), by = new Map(this.s.shoots.map((x) => [x.id, x] as const));
+    const R = CFG.stripBase + CFG.stripPerH * stats(this.s).height;
+    const cuts: { shoot: number; t: number }[] = [], gone = new Set<number>();
+    for (const sh of this.s.shoots) {
+      if (sh.dead) continue;
+      if (gone.has(sh.parent)) { gone.add(sh.id); continue; }
+      const o = own.get(sh.id);
+      if (o === undefined || o < 0 || this.managed.has(o)) continue;
+      const pb = by.get(o)!, y0 = this.pos(fr, pb, false)[1];
+      if (y0 < H * CFG.clear - 6) continue; // spodní obětní přeslen je pod korunou a nestíní
+      const b0 = this.pos(fr, sh, false), pb0 = this.pos(fr, pb, false);
+      if (sh.id === o) { if (y0 > H + 1 && y0 < H + R) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); } continue; }
+      const axis = sh.isMain && sh.attachT > 0.9 && sh.order === pb.order;
+      if (!axis && Math.hypot(b0[0] - pb0[0], b0[2] - pb0[2]) < R) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); }
+    }
+    if (cuts.length) this.act({ type: 'cutMany', cuts, label: `Obětní větve vyčištěny u kmene (${cuts.length})` });
+  }
+
+  /** Vyzvednutí z půdy: volba čelní strany a hlavních větví. Vrací natočení stromu ve stupních. */
+  liftSelect(): number {
+    const fr = this.fr(), H = CFG.height, own = this.owner();
+    const cnt = new Map<number, number>();
+    for (const o of own.values()) cnt.set(o, (cnt.get(o) ?? 0) + 1);
+    const prim = this.primaries().map((b) => ({ b, y: this.pos(fr, b, false)[1], az: Math.atan2(b.dir[2], b.dir[0]), r: radiusOf(b), n: cnt.get(b.id) ?? 1 })).sort((a, c) => a.y - c.y);
+    const zone = prim.filter((p) => this.managed.has(p.b.id) && p.y >= H * CFG.clear - 1 && p.y < this.chopY - 1.5);
+    type C = (typeof zone)[number] & { a: number; sec: string };
+    let best: { yaw: number; kept: C[]; sc: number } | null = null;
+    for (let k = 0; k < 36; k++) {
+      const yaw = (k * 10 * Math.PI) / 180;
+      const kept: C[] = [];
+      for (const p0 of zone) {
+        const a = p0.az - yaw, sn = Math.sin(a), cs = Math.cos(a);
+        const sec = sn > 0.72 ? 'F' : sn < -0.6 ? 'B' : cs < 0 ? 'L' : 'R';
+        if (sec === 'F') continue; // větev na diváka zakrývá kmen
+        if (!kept.length && sec === 'B') continue; // první větev do strany
+        const p: C = { ...p0, a, sec };
+        const ok = kept.every((q) => {
+          const dy = p.y - q.y, d = dAz(a, q.a);
+          if (dy < 2.5) return d > 1.3 && d < 2.5 && kept.filter((r) => p.y - r.y < 2.5).length < 2; // z přeslenu nejvýš dvě, ne proti sobě
+          if (dy < 6) return d > 0.8; // těsně nad sebou ne ve stejném směru
+          return true;
+        });
+        if (ok) kept.push(p);
       }
-      if (keep.length) below = keep;
+      if (!kept.length) continue;
+      const nL = kept.filter((p) => p.sec === 'L').length, nR = kept.filter((p) => p.sec === 'R').length, nB = kept.filter((p) => p.sec === 'B').length;
+      let sc = Math.min(kept.length, 9) * 10 - 3 * Math.abs(nL - nR) + Math.min(nB, 3) * 3 - (kept[0].y - H * CFG.clear) * 1.5;
+      if (kept[1] && kept[1].sec !== kept[0].sec && kept[1].sec !== 'B') sc += 5;
+      if (kept[2] && kept[2].sec === 'B') sc += 3;
+      sc += Math.abs(Math.cos(kept[0].a)) * 4 + Math.min(4, kept[0].n / 10);
+      if (!best || sc > best.sc) best = { yaw, kept, sc };
+    }
+    const keepIds = new Set((best?.kept ?? []).slice(0, 9).map((p) => p.b.id));
+    for (const p of prim) {
+      if (p.y >= this.chopY - 1.5 && this.managed.has(p.b.id)) continue; // vrcholové větvičky se třídí při zimním řezu
+      if (keepIds.has(p.b.id)) this.keep.add(p.b.id);
+      else this.act({ type: 'cut', shoot: p.b.id, t: 0, label: this.managed.has(p.b.id) ? 'Odstraněna nevybraná větev' : 'Odstraněna obětní větev' });
+    }
+    if (process.env.DIAG) console.log('   čelní strana: natočení', ((best?.yaw ?? 0) * 180 / Math.PI).toFixed(0), '°, větve:', (best?.kept ?? []).map((p) => `${p.y.toFixed(0)}${p.sec}`).join(' '));
+    return ((best?.yaw ?? 0) * 180) / Math.PI;
+  }
+
+  /** V misce: nové výhony z kmene – ve vrcholu nechat do stran rozložené, jinde jen jako náhradu za chybějící patro. */
+  sortTrunkShoots() {
+    const fr = this.fr(), H = CFG.height;
+    const info = (b: Shoot) => ({ b, y: this.pos(fr, b, false)[1], a: Math.atan2(b.dir[2], b.dir[0]) });
+    const prim = this.primaries().map(info);
+    for (const id of [...this.keep]) if (!prim.some((p) => p.b.id === id)) this.keep.delete(id);
+    const kept = prim.filter((p) => this.keep.has(p.b.id));
+    for (const p of prim.filter((q) => !this.keep.has(q.b.id)).sort((a, c) => radiusOf(c.b) - radiusOf(a.b))) {
+      let ok: boolean;
+      if (p.y >= this.chopY - 1) ok = kept.filter((q) => Math.abs(q.y - p.y) < 1.6).every((q) => dAz(q.a, p.a) > 1.0) && kept.filter((q) => Math.abs(q.y - p.y) < 1.6).length < 3;
+      else ok = p.y >= H * CFG.clear && Math.sin(p.a) < 0.72 && kept.every((q) => Math.abs(q.y - p.y) > 4 || (Math.abs(q.y - p.y) > 1.5 && dAz(q.a, p.a) > 1.6));
+      if (ok) { this.keep.add(p.b.id); kept.push(p); }
+      else this.act({ type: 'cut', shoot: p.b.id, t: 0, label: 'Odstraněn výhon z kmene' });
     }
   }
 
   /** Patra: hlavní větev drátem dolů, větvičky na ní do jedné plochy. */
-  wirePads() {
-    const fr = this.fr();
-    for (const b of this.primaries()) {
-      const rel = Math.min(1, this.pos(fr, b, false)[1] / CFG.height);
-      const droop = CFG.droopLow + (CFG.droopTop - CFG.droopLow) * rel;
-      const hz = Math.hypot(b.dir[0], b.dir[2]) || 1;
-      const out: Vec3 = nrm([b.dir[0] / hz, 0, b.dir[2] / hz]);
-      const target: Vec3 = nrm([out[0], droop, out[2]]);
-      // hlavní osa větve: úseky navazující za sebou
-      const axis: Shoot[] = [b];
-      for (let cur = b; ;) { const nx = this.kids(cur.id).find((k) => k.isMain && k.attachT > 0.9); if (!nx) break; axis.push(nx); cur = nx; }
-      for (const sg of axis) if (Math.abs(sg.dir[1] - target[1]) > 0.14 && radiusOf(sg) < 0.9) this.wireTo(sg, [sg === b ? out[0] : sg.dir[0], target[1] * (sg === b ? 1 : 0.7), sg === b ? out[2] : sg.dir[2]], 0.6, sg === b ? 'Větev nadrátována dolů do patra' : 'Pokračování větve srovnáno do patra');
-      // plocha patra: směr větve a vodorovná kolmice; větvičky se stáhnou do ní a rozloží do vějíře
-      const side = nrm(cross([0, 1, 0], out));
-      const n = nrm(cross(target, side));
-      const set = this.subtree(b.id);
-      for (const sh of this.s.shoots) {
-        if (!set.has(sh.id) || sh.id === b.id || sh.dead || sh.elong || sh.wire || axis.includes(sh) || radiusOf(sh) > 0.45 || sh.len < 1.2) continue;
-        const off = dot(sh.dir, n);
-        let flat: Vec3 = [sh.dir[0] - n[0] * off, sh.dir[1] - n[1] * off, sh.dir[2] - n[2] * off];
-        if (Math.hypot(...flat) < 0.35) { const sgn = dot(sh.dir, side) >= 0 ? 1 : -1; flat = [target[0] * 0.5 + side[0] * sgn, target[1] * 0.5, target[2] * 0.5 + side[2] * sgn]; } // trčí kolmo z patra
-        if (dot(flat, target) < -0.2) flat = [flat[0] + target[0] * 0.6, flat[1] + target[1] * 0.6, flat[2] + target[2] * 0.6]; // nevracet ke kmeni
-        if (Math.abs(off) > 0.16) this.wireTo(sh, flat, 0.6, 'Větvička srovnána do plochy patra');
+  wirePads(prims: Shoot[]) {
+    const ids = new Set(prims.map((b) => b.id));
+    const fr = this.fr(), own = this.owner(), by = new Map(this.s.shoots.map((x) => [x.id, x] as const));
+    const pads = new Map<number, Pad>();
+    for (const b of prims) pads.set(b.id, this.pad(b, fr));
+    const axis = new Set<number>(); // osa větve: úseky navazující za sebou
+    for (const sh of this.s.shoots.slice()) {
+      const o = own.get(sh.id);
+      if (o === undefined || !ids.has(o) || sh.dead || sh.elong || sh.wire) { if (sh.id === o) axis.add(sh.id); continue; }
+      const g = pads.get(o)!;
+      if (sh.id === o) {
+        axis.add(sh.id);
+        if (radiusOf(sh) < 1.1 && Math.acos(Math.min(1, dot(this.endDir(sh), g.target))) > 0.22) this.wireTo(sh, g.target, 0.7, 'Větev nadrátována dolů do patra');
+        continue;
       }
+      if (axis.has(sh.parent) && sh.isMain && sh.attachT > 0.9) {
+        axis.add(sh.id);
+        // pokračování osy: ven od kmene, plošeji než pata větve (konec větve se zvedá), s trochou původního pohybu
+        const e = this.endDir(sh), hz: Vec3 = [e[0], 0, e[2]];
+        const t = nrm([g.out[0] * 0.75 + hz[0] * 0.3, g.target[1] * 0.55, g.out[2] * 0.75 + hz[2] * 0.3]);
+        if (radiusOf(sh) < 0.9 && Math.acos(Math.min(1, dot(e, t))) > 0.25) this.wireTo(sh, t, sh.len > 2.5 ? 0.6 : 0, 'Pokračování větve srovnáno do patra');
+        continue;
+      }
+      if (radiusOf(sh) > 0.4 || sh.len < 1.1 || g.rel > CFG.domeFrom) continue; // ve vrcholu se větvičky nerovnají do plochy – má být zaoblený
+      const cur = by.get(sh.id)!, e = this.endDir(cur);
+      const off = dot(e, g.n);
+      let flat: Vec3 = [e[0] - g.n[0] * off, e[1] - g.n[1] * off, e[2] - g.n[2] * off];
+      if (Math.hypot(...flat) < 0.4) { const sgn = dot(e, g.side) >= 0 ? 1 : -1; flat = [g.target[0] * 0.5 + g.side[0] * sgn, g.target[1] * 0.5, g.target[2] * 0.5 + g.side[2] * sgn]; } // trčí kolmo z patra
+      flat = nrm(flat);
+      const back = dot(flat, g.target);
+      if (back < -0.1) flat = nrm([flat[0] + g.target[0] * 0.7, flat[1] + g.target[1] * 0.7, flat[2] + g.target[2] * 0.7]); // nevracet ke kmeni
+      if (Math.abs(off) > 0.26 || back < -0.1) this.wireTo(cur, flat, 0, 'Větvička srovnána do plochy patra');
     }
   }
 
-  /** Zimní řez: obrys pater a zkrácení loňských větviček na pupeny (dělení po dvou). */
-  winterCut() {
-    const fr = this.fr(), sp = speciesOf(this.s), yr = this.year;
-    const trunkTop = this.trunk().pop();
-    for (const b of this.primaries()) {
-      const base = this.pos(fr, b, false);
-      const rel = Math.min(1, base[1] / CFG.height);
-      const reach = CFG.height * (CFG.reachLow + (CFG.reachTop - CFG.reachLow) * rel);
-      const set = this.subtree(b.id);
+  /** Zimní řez pater: zaoblený obrys, zkrácení loňských dlouhých větviček na dva pupeny. */
+  winterCut(prims: Shoot[], twigs: boolean) {
+    const fr = this.fr(), km = this.kidsMap(), sp = speciesOf(this.s), yr = this.year;
+    for (const b of prims) {
+      if (b.dead) continue;
+      const g = this.pad(b, fr), R = g.reach * (this.lifted ? 1 : CFG.groundReach);
+      const inside = (p: Vec3) => { const d = sub(p, g.base), u = dot(d, g.out), v = dot(d, g.side); return ((u - 0.46 * R) / (0.54 * R)) ** 2 + (v / (0.44 * R)) ** 2 <= 1; };
       const cuts: { shoot: number; t: number }[] = [];
       const gone = new Set<number>();
-      for (const sh of this.s.shoots) {
-        if (!set.has(sh.id) || sh.dead || sh.elong || gone.has(sh.parent)) { if (gone.has(sh.parent)) gone.add(sh.id); continue; }
+      const walk = (sh: Shoot) => {
+        if (sh.elong) return;
         const p0 = this.pos(fr, sh, false), p1 = this.pos(fr, sh);
-        const d0 = Math.hypot(p0[0] - base[0], p0[2] - base[2]), d1 = Math.hypot(p1[0] - base[0], p1[2] - base[2]);
-        // obrys patra: co přesahuje dosah, zkrátit
-        if (d1 > reach && d0 < reach && sh.len > 1) { const t = Math.max(0.12, (reach - d0) / Math.max(0.1, d1 - d0)); if (t < 0.9) { cuts.push({ shoot: sh.id, t }); for (const k of this.s.shoots) if (k.parent === sh.id && k.attachT > t) gone.add(k.id); continue; } }
-        if (d0 >= reach) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); continue; }
-        // loňská koncová větvička: na 2–3 pupeny
-        const terminal = !this.s.shoots.some((k) => k.parent === sh.id && !k.dead);
-        if (terminal && sh.bornYear < yr && !sh.tipCut && sh.needleCount > CFG.keepTwig + 1.5 && sh.len > 2.2 * sp.internode) cuts.push({ shoot: sh.id, t: Math.min(0.9, Math.max(0.15, (CFG.keepTwig + 0.4) / sh.needleCount)) });
-        // výhon rostoucí kolmo vzhůru nebo dolů z patra, který nejde srovnat: pryč
-        else if (sh.id !== b.id && Math.abs(sh.dir[1]) > 0.8 && radiusOf(sh) > 0.45) { cuts.push({ shoot: sh.id, t: 0 }); gone.add(sh.id); }
-      }
+        const kids = km.get(sh.id) ?? [];
+        if (sh !== b && !inside(p0)) { cuts.push({ shoot: sh.id, t: 0 }); return; }
+        let tCut = 1;
+        if (!inside(p1)) {
+          let lo = 0, hi = 1;
+          for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (inside(mix(p0, p1, m))) lo = m; else hi = m; }
+          let t = Math.max(0.1, lo);
+          while (t < 0.95 && !this.safeCut(sh, t, km)) t += 0.07;
+          if (t < 0.95) { cuts.push({ shoot: sh.id, t }); tCut = t; }
+        } else if (twigs && !kids.length && sh.bornYear < yr && !sh.tipCut && sh.len > CFG.longTwig) {
+          // loňská dlouhá koncová větvička: na dva pupeny (rozdělí se na dvě)
+          const t = (2.3 * sp.internode) / sh.len;
+          if (this.safeCut(sh, t, km)) cuts.push({ shoot: sh.id, t });
+        } else if (sh !== b && Math.abs(this.endDir(sh)[1]) > 0.85 && radiusOf(sh) > 0.4) { cuts.push({ shoot: sh.id, t: 0 }); return; } // silný výhon kolmo z patra nejde srovnat
+        for (const k of kids) if (k.attachT <= tCut && !gone.has(k.id)) walk(k);
+      };
+      walk(b);
       if (cuts.length) this.act({ type: 'cutMany', cuts, label: `Zimní řez patra (${cuts.length})` });
     }
-    void trunkTop;
   }
 
-  /** Letní zaštipování: letorosty na větvích na 2 pupeny, vrchol kmene krátce. */
-  pinch(leaderKeep: number, twigKeep = 2.3) {
-    const sp = speciesOf(this.s), yr = this.year;
-    // rostoucí letorost se měří délkou, na kterou by dorostl
+  /** Po vyrašení: silné větve z půdy zkrátit na krátký pahýl se dvěma svazečky. V růstu z nich hned vyraší dva
+   *  tenké výhony – nová větev tak vyrůstá u kmene tenká a dá se tvarovat (silný rovný klacek by patro nikdy nedal). */
+  cutStubs() {
+    const km = this.kidsMap(), by = new Map(this.s.shoots.map((x) => [x.id, x] as const)), tr = new Set(this.trunk(km).map((x) => x.id));
+    for (const id of this.stubs) {
+      const b = by.get(id);
+      if (!b || b.dead) continue;
+      const want = tr.has(id) ? 3 : 1.8; // nový vrchol o něco delší
+      let t = b.needleCount >= 2 ? Math.max(want / b.len, 1.6 / b.needleCount) : 1;
+      if (t >= 1) { const low = (km.get(id) ?? []).map((k) => k.attachT).sort((a, c) => a - c)[0]; if (low === undefined) continue; t = Math.min(0.98, low + 0.01); }
+      if (t < 0.95 && this.safeCut(b, t, km)) this.act({ type: 'cut', shoot: id, t, label: tr.has(id) ? 'Nový vrchol zkrácen na pahýl se svazečky' : 'Větev zkrácena na pahýl se dvěma svazečky' });
+    }
+    this.stubs = [];
+  }
+
+  /** Zaštipování letorostů během růstu (měří se délkou, na kterou by letorost dorostl). */
+  pinch(leaderKeep: number) {
+    const sp = speciesOf(this.s), yr = this.year, fr = this.fr(), own = this.owner(), by = new Map(this.s.shoots.map((x) => [x.id, x] as const));
     const full = (q: Shoot) => (q.elong ? Math.max(q.len, q.targetLen) : q.len);
-    const cuts = this.s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && !q.tipCut && (q.order > 0 ? twigKeep > 0 && full(q) > (twigKeep + 0.9) * sp.internode : full(q) > leaderKeep * 1.2))
-      .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (q.order > 0 ? twigKeep * sp.internode : leaderKeep) / full(q))) }));
+    const cuts: { shoot: number; t: number }[] = [];
+    for (const q of this.s.shoots) {
+      if (q.dead || q.kind !== 'shoot' || q.bornYear !== yr || q.tipCut) continue;
+      const o = own.get(q.id);
+      let keep: number;
+      if (o === -1) { if (leaderKeep <= 0 || q.order !== 0) continue; keep = leaderKeep; }
+      else {
+        if (o === undefined || o < 0) continue;
+        const pb = by.get(o)!, y = this.pos(fr, pb, false)[1];
+        if (!this.lifted && !this.managed.has(o)) continue; // obětní větve rostou volně
+        const reach = reachAt(this.relOf(y));
+        if (q.isMain && q.order === pb.order) keep = Math.max(CFG.keepAxis, Math.min(CFG.axisMax, CFG.axisPart * reach));
+        else keep = Math.max(CFG.keepTwig, Math.min(CFG.twigMax, CFG.twigPart * reach));
+      }
+      keep = Math.max(keep, 1.9 * sp.internode);
+      if (full(q) > keep * 1.35) { cuts.push({ shoot: q.id, t: Math.min(0.9, Math.max(0.05, keep / full(q))) }); this.pinched.push(q.id); }
+    }
     if (cuts.length) this.act({ type: 'cutMany', cuts, label: `Zaštípnuty letorosty (${cuts.length})` });
+  }
+  /** Druhé rašení ze zaštípnutých letorostů vylomit: větvička se pak v pupenech rozdělí, místo aby se jen prodloužila. */
+  rubSecond() {
+    const yr = this.year, km = this.kidsMap(), by = new Map(this.s.shoots.map((x) => [x.id, x] as const));
+    const cuts: { shoot: number; t: number }[] = [];
+    for (const id of this.pinched) {
+      const x = by.get(id);
+      if (!x || x.dead) continue;
+      for (const c of km.get(id) ?? []) if (c.bornYear === yr && c.id > (x.cutId ?? Infinity)) cuts.push({ shoot: c.id, t: 0 });
+    }
+    this.pinched = [];
+    if (cuts.length) this.act({ type: 'cutMany', cuts, label: `Vylomeno druhé rašení (${cuts.length})` });
   }
 
   diag(y: number) {
     if (!process.env.DIAG) return;
-    const q = stats(this.s), pr = this.primaries();
-    const tips = this.s.shoots.filter((x) => !x.dead && !this.s.shoots.some((k) => k.parent === x.id && !k.dead)).length;
-    console.log(`  ${String(y + 1).padStart(2)}. rok: ${q.height.toFixed(0).padStart(3)} cm, kmen ${(q.baseDiameter * 10).toFixed(0).padStart(2)} mm, výhonů ${String(q.shoots).padStart(4)}, konců ${String(tips).padStart(4)}, pater ${pr.length}, jehlic ${q.needles}, kořeny ${(rootFill(this.s) * 100).toFixed(0)} %, ${this.s.pot}, prod ${this.s.production.toFixed(0)} cap ${(this.s.rootCap ?? 0).toFixed(0)} síla ${(this.s.vigor ?? 1).toFixed(2)} potCap ${this.s.potCap.toFixed(0)} roots ${this.s.roots.toFixed(0)}`);
+    const q = stats(this.s), pr = this.primaries(), fr = this.fr(), own = this.owner();
+    const hasKid = new Set(this.s.shoots.filter((x) => !x.dead).map((x) => x.parent));
+    const tips = this.s.shoots.filter((x) => !x.dead && !hasKid.has(x.id)).length;
+    const tr = this.trunk();
+    console.log(`  ${String(y + 1).padStart(2)}. rok: ${q.height.toFixed(0).padStart(3)} cm, kmen ${(q.baseDiameter * 10).toFixed(0).padStart(2)} mm, výhonů ${String(q.shoots).padStart(4)}, konců ${String(tips).padStart(4)}, větví ${pr.length}, jehlic ${q.needles}, kořeny ${(rootFill(this.s) * 100).toFixed(0)} %, ${this.s.pot}, prod ${this.s.production.toFixed(0)} cap ${(this.s.rootCap ?? 0).toFixed(0)} síla ${(this.s.vigor ?? 1).toFixed(2)} roots ${this.s.roots.toFixed(0)} stres ${this.s.stress.toFixed(2)}`);
+    if (process.env.DIAG === '2' || y === CFG.years - 1) {
+      console.log('     kmen ø mm po úsecích:', tr.map((t) => `${this.pos(fr, t, false)[1].toFixed(0)}:${(radiusOf(t) * 20).toFixed(0)}`).join(' '));
+      for (const b of pr.sort((a, c) => this.pos(fr, a, false)[1] - this.pos(fr, c, false)[1])) {
+        const sub2 = this.s.shoots.filter((x) => !x.dead && own.get(x.id) === b.id);
+        const tp = sub2.filter((x) => !hasKid.has(x.id));
+        const ndl = sub2.reduce((a, x) => a + Math.round(x.needleCount * x.needleLive), 0);
+        const lt = tp.map((x) => x.light).sort((a, c) => a - c);
+        const p0 = this.pos(fr, b, false);
+        let ext = 0; for (const x of sub2) { const p = this.pos(fr, x); ext = Math.max(ext, Math.hypot(p[0] - p0[0], p[2] - p0[2])); }
+        console.log(`     ${this.keep.has(b.id) ? '*' : ' '} větev ${String(b.id).padStart(6)} y ${p0[1].toFixed(0).padStart(3)} az ${(Math.atan2(b.dir[2], b.dir[0]) * 57.3).toFixed(0).padStart(4)}° ø ${(radiusOf(b) * 20).toFixed(1).padStart(4)} mm, dosah ${ext.toFixed(0).padStart(2)} cm, výhonů ${String(sub2.length).padStart(4)}, konců ${String(tp.length).padStart(4)}, jehlic ${String(ndl).padStart(4)}, světlo min ${(lt[0] ?? 0).toFixed(2)} med ${(lt[lt.length >> 1] ?? 0).toFixed(2)}`);
+      }
+    }
   }
 
   run() {
     for (let y = 0; y < CFG.years; y++) {
-      const inGround = y >= 1 && y < CFG.groundUntil, shaping = y >= CFG.groundUntil;
-      // --- předjaří (pupeny ještě nenalévají): přesazení
+      const pot = y >= CFG.groundUntil;
+      // --- předjaří (pupeny ještě nenalévají): přesazení, řez a drát v bezlistém stavu
       this.go(y, 48);
       if (this.s.stage === 'dead') { console.log('strom uhynul v roce', y); break; }
       if (y === 1) this.act({ type: 'repot', pot: 'ground', potId: 'ground', prune: 0, tiltZ: 12, label: 'Vysazeno do volné půdy, mírně šikmo' });
-      if (y === CFG.groundUntil) this.act({ type: 'repot', pot: 'training', potId: 't10', prune: 0.3, label: 'Vyzvednuto z půdy do kontejneru' });
-      else if (y === CFG.potYear) this.act({ type: 'repot', pot: 'bonsai', potId: CFG.pot, prune: 0.3, spread: 1, moss: 'full', label: 'Přesazeno do bonsajové misky' });
-      else if (y >= CFG.potYear + 3 && (y - CFG.potYear) % 3 === 0 && rootFill(this.s) > 0.6) this.act({ type: 'repot', pot: this.s.pot, potId: this.s.potId, prune: 0.3, label: 'Přesazeno, kořeny zakráceny' });
-      // --- zima / předjaří bez jehlic: řez a drát
-      if (y >= 2) this.bendTrunk();
-      if (shaping && this.s.shoots.some((x) => x.dead)) this.act({ type: 'cleanDead', label: 'Odstraněny suché větve' });
-      if (y >= 4) { this.unwire(); this.topTrunk(); this.select(shaping); }
-      if (shaping) { this.winterCut(); this.wirePads(); }
-      // --- červen: zaštipování. V půdě jen vrchol (aby patra byla po kouscích nad sebou), větve rostou volně
-      // a kmen díky nim sílí; od vyzvednutí i letorosty na větvích
-      this.go(y, 168);
-      if (y >= 2) this.pinch(stats(this.s).height >= CFG.height ? 2 : CFG.step, shaping ? 2.3 : 0);
-      // --- srpen: druhé rašení zkrátit, sundat zarůstající dráty
+      if (y === CFG.groundUntil) {
+        this.chop();
+        const yaw = this.liftSelect();
+        this.lifted = true;
+        this.act({ type: 'repot', pot: 'training', potId: 't10', prune: 0.3, yaw, label: 'Vyzvednuto z půdy do kontejneru, zvolena čelní strana' });
+      } else if (y === CFG.potYear) this.act({ type: 'repot', pot: 'bonsai', potId: CFG.pot, prune: 0.3, spread: 1, moss: 'full', label: 'Přesazeno do bonsajové misky' });
+      else if (y >= CFG.potYear + 3 && (y - CFG.potYear) % 3 === 0 && rootFill(this.s) > 0.6) this.act({ type: 'repot', pot: this.s.pot, potId: this.s.potId, prune: 0.3, moss: 'keep', label: 'Přesazeno, kořeny zakráceny' });
+      if (pot && this.s.weeds?.length) this.act({ type: 'weed', label: 'Vypleto' });
+      if (y >= 2 && !pot) this.bendTrunk();
+      if (pot && this.s.shoots.some((x) => x.dead)) this.act({ type: 'cleanDead', label: 'Odstraněny suché větve' });
+      if (y >= 3) this.unwire();
+      if (pot) { this.capHeight(); this.sortTrunkShoots(); this.wireApex(); }
+      if (!pot && y >= 3) this.stripSacrifice();
+      if (y >= 3) { const pr = () => this.primaries().filter((b) => pot || this.managed.has(b.id)); this.winterCut(pr(), true); this.wirePads(pr()); }
+      // --- po vyrašení (jen v roce vyzvednutí): vybrané silné větve na pahýl
+      if (this.stubs.length) { this.goGdd(y, 60); this.cutStubs(); }
+      // --- květen: zaštípnutí letorostů na pupeny
+      this.pinched = [];
+      this.goGdd(y, 350);
+      if (!pot && y >= 2) this.chooseManaged();
+      if (y >= 2) this.pinch(pot ? CFG.keepAxis : 0);
+      // --- červen (jen v půdě): vrchol kmene zkrátit na rozestup pater; druhé rašení založí další přeslen
+      if (!pot) { this.go(y, 168); if (y >= 2) this.pinchLeader(); }
+      // --- před zakládáním pupenů: vylomit druhé rašení ze zaštípnutých letorostů
+      this.goGdd(y, 790, 170);
+      if (y >= 2) this.rubSecond();
+      // --- srpen: sundat zarůstající dráty, vyplet
       this.go(y, 230);
-      if (shaping) this.pinch(2);
       this.unwire();
+      if (pot && this.s.weeds?.length) this.act({ type: 'weed', label: 'Vypleto' });
       this.diag(y);
     }
-    this.go(CFG.years - 1, 330);
-    this.unwire(true);
     this.go(CFG.years, 60); // předjaří: bez jehlic, je vidět stavba větví
     return this;
+  }
+
+  /** V půdě: vrchol kmene v červnu zkrátit, dokud se zakládají patra budoucí koruny; nad ní roste volně a kmen sílí. */
+  pinchLeader() {
+    const yr = this.year, fr = this.fr(), tr = this.trunk();
+    const q = tr[tr.length - 1];
+    if (!q || q.bornYear !== yr || q.tipCut || q.kind !== 'shoot') return;
+    if (this.pos(fr, q, false)[1] > CFG.height + 2) return;
+    const full = q.elong ? Math.max(q.len, q.targetLen) : q.len;
+    if (full > CFG.step * 1.2) this.act({ type: 'cut', shoot: q.id, t: Math.max(0.1, CFG.step / full), label: 'Vrchol kmene zaštípnut' });
   }
 }
 
