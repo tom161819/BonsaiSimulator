@@ -194,7 +194,7 @@ class Larch {
     if (!process.env.DIAG) return;
     const q = stats(this.s), pr = this.primaries();
     const tips = this.s.shoots.filter((x) => !x.dead && !this.s.shoots.some((k) => k.parent === x.id && !k.dead)).length;
-    console.log(`  ${String(y + 1).padStart(2)}. rok: ${q.height.toFixed(0).padStart(3)} cm, kmen ${(q.baseDiameter * 10).toFixed(0).padStart(2)} mm, výhonů ${String(q.shoots).padStart(4)}, konců ${String(tips).padStart(4)}, pater ${pr.length}, jehlic ${q.needles}, kořeny ${(rootFill(this.s) * 100).toFixed(0)} %, ${this.s.pot}, ${this.s.stage}`);
+    console.log(`  ${String(y + 1).padStart(2)}. rok: ${q.height.toFixed(0).padStart(3)} cm, kmen ${(q.baseDiameter * 10).toFixed(0).padStart(2)} mm, výhonů ${String(q.shoots).padStart(4)}, konců ${String(tips).padStart(4)}, pater ${pr.length}, jehlic ${q.needles}, kořeny ${(rootFill(this.s) * 100).toFixed(0)} %, ${this.s.pot}, prod ${this.s.production.toFixed(0)} cap ${(this.s.rootCap ?? 0).toFixed(0)} síla ${(this.s.vigor ?? 1).toFixed(2)} potCap ${this.s.potCap.toFixed(0)} roots ${this.s.roots.toFixed(0)}`);
   }
 
   run() {

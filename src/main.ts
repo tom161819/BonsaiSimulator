@@ -485,6 +485,16 @@ function refresh() {
   $('spName').textContent = speciesOf(s).name;
   $('spLatin').textContent = _tf("{0} · ze semínka", speciesOf(s).latin);
   $('sGdd').textContent = _tf("{0} d.d.", Math.round(s.gdd).toLocaleString(LOCALE));
+  {
+    // v19: rovnováha kořenů a koruny (hodnota z posledního zakládání pupenů)
+    const show = s.rootCap !== undefined && s.rootCap > 0;
+    $('sBalL').hidden = $('sBal').hidden = !show;
+    if (show) {
+      const r = Math.round((s.production / s.rootCap!) * 100), v = Math.round((s.vigor ?? 1) * 100);
+      $('sBal').textContent = _tf("{0} % · zásoby {1} %", Math.min(999, r), v);
+      $('sBal').className = v < 30 ? 'warn' : '';
+    }
+  }
   slider.value = String(s.day);
   { const rs = $<HTMLSelectElement>('rules'); if (document.activeElement !== rs) rs.value = String(s.rules); } // platná pravidla k tomuto dni
   for (const b of $('toolSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));

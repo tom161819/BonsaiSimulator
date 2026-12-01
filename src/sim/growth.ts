@@ -147,7 +147,7 @@ function runBudSet(s: State) {
     for (let i = 0; i < n; i++) hk[i] = P.apicalLow + (P.apicalHigh - P.apicalLow) * Math.pow(clamp(fr.tip[i * 3 + 1] / H, 0, 1), P.apicalExp);
   }
   // v14: po zkrácení vrcholu se síla pater vyrovná (spodní větve táhnou skoro jako horní)
-  const rel = apical && s.rules >= 14 ? clamp(s.release ?? 0, 0, 1) : 0;
+  let rel = apical && s.rules >= 14 ? clamp(s.release ?? 0, 0, 1) : 0;
   if (rel > 0) for (let i = 0; i < n; i++) hk[i] += (P.apicalHigh - hk[i]) * P.releaseEven * rel;
   if (s.rules >= 14) s.release = 0;
   for (let i = n - 1; i >= 0; i--) {
@@ -162,7 +162,18 @@ function runBudSet(s: State) {
   const juv = leafy && s.rules >= 5 ? 1 + sp.juvenile / (1 + prod / P.juvenileScale) : 1;
   // v18 (olistěné druhy): strom po silném řezu neobráží jen podle toho, co mu zbylo, ale i ze zásob
   let prodG = prod;
-  if (leafy && s.rules >= 18) {
+  if (leafy && s.rules >= 19) {
+    // v19: koruna dorůstá do velikosti, na kterou má strom kořeny
+    // ve volné půdě kořeny volně dorůstají za korunou; v nádobě je jejich velikost daná kořeny v nádobě
+    const inPot = s.pot !== 'ground';
+    const cap = inPot ? P.crownPerRoot19 * s.roots : s.rootCap ?? Math.max(prod, s.stored ?? 0), v = s.vigor ?? 1;
+    const gap = Math.max(0, cap - prod);
+    prodG = prod + P.balance19 * v * gap;
+    // přebytek kořenů probouzí spící pupeny po celém stromě (stejně jako uvolněná vrcholová dominance)
+    if (cap > 0) rel = Math.max(rel, clamp((v * gap) / cap, 0, 1));
+    s.vigor = cap > 0 ? clamp(v - P.vigorCost19 * (gap / cap) + P.vigorGain19 * (prod / cap), 0, 1) : 1;
+    s.rootCap = inPot ? cap : prod > cap ? cap + P.rootUp19 * (prod - cap) : cap - P.rootDown19 * (cap - prod);
+  } else if (leafy && s.rules >= 18) {
     const mem = s.stored ?? 0;
     prodG = Math.max(prod, P.reserveUse18 * mem);
     s.stored = Math.max(prod, mem * P.reserveDecay18);

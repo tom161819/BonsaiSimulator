@@ -271,9 +271,15 @@ function repot(s: State, a: Extract<Action, { type: 'repot' }>) {
   const first = s.day === s.repotDay; // volba nádoby při výsevu nic nestojí
   if (!first && s.stage !== 'seed') s.stress += repotStress(s, prune) * (speciesOf(s).kind === 'leafy' ? speciesOf(s).repotStress : 1);
   const spec = potById(a.potId ?? defaultPotId(a.pot));
+  const wasGround = s.pot === 'ground';
   s.pot = spec.type;
   s.potId = spec.id;
+  if (s.rules >= 19 && s.rootCap !== undefined && wasGround && spec.type !== 'ground') {
+    // v19: strom z volné půdy si nese kořenový bal – tolik kořenů, kolik měl, nejvýš co se do nádoby vejde
+    s.roots = Math.min(s.rootCap / P.crownPerRoot19, potCapFor(spec.id));
+  }
   s.roots *= 1 - prune;
+  if (s.rootCap !== undefined) s.rootCap = spec.type === 'ground' ? Math.max(s.rootCap * (1 - prune), s.rules >= 19 && !wasGround ? P.crownPerRoot19 * s.roots : 0) : s.rootCap * (1 - prune); // v19: zkrácené kořeny uživí menší korunu
   s.potCap = potCapFor(spec.id);
   s.repotDay = s.day;
   if (s.rules >= 9) {
