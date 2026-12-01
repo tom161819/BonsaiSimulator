@@ -335,7 +335,8 @@ function describe(p: Pick): Described | null {
   if (sp.kind === 'leafy') {
     const pctL = Math.round((1 - t) * 100);
     const leavesLeft = sh.kind !== 'hypocotyl' && sh.needleLive > 0.02 && Math.round(sh.needleCount * t) > 0;
-    const budsLeft = Math.round((sh.dormant ?? (sh.bornYear === yearOf(s.day) ? sh.needleCount : 0)) * t) > 0;
+    const budsLeft = Math.round((sh.dormant ?? (sh.bornYear === yearOf(s.day) ? sh.needleCount : 0)) * t) > 0
+      || (s.rules >= 15 && yearOf(s.day) > sh.bornYear && Math.round(sh.needleCount * t) > 0); // v15: krátké výhony pod řezem
     const kidsL = s.shoots.some((c) => c.parent === sh.id && c.attachT <= t && !c.dead) || sh.buds.some((b) => b.t <= t);
     const inLeaf = s.gdd >= sp.flushGdd && doyOf(s.day) < 230;
     let dangerL = '';

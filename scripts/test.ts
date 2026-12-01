@@ -820,6 +820,31 @@ test('v14: zkrácený vrchol modřínu probudí spodní patra; přechod z v13 �
   assert.ok(c.lowNew > a.lowNew, `i po přechodu dole přibývají výhony (${c.lowNew} proti ${a.lowNew})`);
 });
 
+test('v15: modřín zkrácený v zimě nad krátkým výhonem neodumře (ve v14 pahýl uschl)', () => {
+  const Y = YEAR;
+  const probe = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }], 14, 'larch');
+  probe.seek(6 * Y + 20); // leden: bez jehlic
+  const st = probe.state, yr = Math.floor(st.day / Y);
+  const hasKid = new Set(st.shoots.filter((q) => !q.dead).map((q) => q.parent));
+  // starší koncová větvička s krátkými výhony, kde po řezu ve 20 % zbyde krátký výhon, ale zaokrouhleně žádný spící pupen
+  const T = 0.2;
+  const pick = st.shoots.find((q) => !q.dead && q.kind === 'shoot' && q.bornYear < yr && !hasKid.has(q.id) && !q.buds.some((b) => b.t <= T)
+    && Math.round(q.needleCount * T) > 0 && Math.round((q.dormant ?? 0) * T) === 0);
+  assert.ok(pick, 've stromu je vhodná větvička');
+  const after = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 6 * Y + 19, type: 'rules', rules }], 14, 'larch');
+    tl.seek(6 * Y + 20); tl.act({ type: 'cut', shoot: pick!.id, t: T });
+    const dead0 = tl.state.shoots.find((q) => q.id === pick!.id)!.dead;
+    tl.seek(7 * Y + 200);
+    const sh = tl.state.shoots.find((q) => q.id === pick!.id);
+    return { dead0, alive: !!sh && !sh.dead, grew: tl.state.shoots.some((q) => q.parent === pick!.id && !q.dead) || (!!sh && sh.needleCount > 0 && !sh.dead) };
+  };
+  const a = after(14), b = after(15);
+  assert.equal(a.dead0, true, 've v14 pahýl hned odumřel');
+  assert.equal(b.dead0, false, 've v15 pahýl žije');
+  assert.ok(b.alive && b.grew, 'a další rok na něm něco roste');
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
