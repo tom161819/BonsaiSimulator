@@ -111,6 +111,8 @@ export const P = {
   apicalLow: 0.5, apicalHigh: 1.6, apicalExp: 1.5, leaderShare: 0.02,
   // v14: zkrácený vrchol uvolní vrcholovou dominanci – spodní patra dostanou víc síly a obrazí i ze spících pupenů
   releaseLeader: 1, releaseBranch: 0.34, releaseEven: 0.75, releaseBack: 0.45, pinchPer14: 2,
+  // v16: větvička zkrácená na krátké výhony z nich vyžene nové výhony (nejvýš dva), každý aspoň tolik cm
+  spurStubLen16: 1.5,
   bendSpringFactor: 0.6, // v době jarního růstu se kůra snadno odlupuje – menší bezpečný ohyb
 
   // --- prověšování větví vahou ---
@@ -141,7 +143,7 @@ export const POT: Record<PotType, { name: string; growth: number; needle: number
 };
 /** Účinnost stanoviště v původních pravidlech (v1): miska strom živila výrazně hůř. */
 export const POT_GROWTH_V1: Record<PotType, number> = { ground: 1.0, training: 0.85, bonsai: 0.5 };
-export const RULES_LATEST = 15;
+export const RULES_LATEST = 16;
 
 /** Katalog nádob. Velikost se sama nemění – nádobu volí pěstitel při přesazení.
  *  Objem v litrech určuje, kolik kořenů se vejde (P.rootPerLiter); rozměry v cm slouží vykreslení:

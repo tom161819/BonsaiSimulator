@@ -241,7 +241,10 @@ function runBudSet(s: State) {
     let dropped = 0;
     if (round < rounds - 1) for (let i = 0; i < n; i++) {
       // v7: slabý vrchol ve spodních patrech pupen nezaloží dřív než stejně slabý vrchol nahoře
-      const lim = apical ? P.minShoot * Math.pow(P.apicalHigh / hk[i], 2) : P.minShoot;
+      // v16: větvička, kterou pěstitel zkrátil, a výhony na ní tuhle přirážku nemají – řez je má rozvětvit
+      const sh16 = s.rules >= 16 ? s.shoots[i] : null;
+      const pruned = !!sh16 && (sh16.tipCut || (sh16.parent >= 0 && !!s.shoots[idx.get(sh16.parent)!]?.tipCut));
+      const lim = apical && !pruned ? P.minShoot * Math.pow(P.apicalHigh / hk[i], 2) : P.minShoot;
       const keep = sinks[i].filter((k) => k.v >= lim || k.min);
       dropped += sinks[i].length - keep.length;
       sinks[i] = keep;
@@ -316,7 +319,9 @@ function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][
   if (tipFree && canBud && !stubDone && !(crowded && sh.light < need)) {
     const apex = cur && !sh.tipCut;
     // pahýl ochotně obrážejícího druhu vyraší, i když na něj podle síly vrcholů skoro nic nezbude
-    const stub = !cur && sh.tipCut && sp.epicormic >= 0.5 ? 1.5 * sp.epicormic : undefined;
+    // v16: totéž platí pro větvičku zkrácenou na krátké výhony (modřín: svazečky), pokud má dost světla
+    const stub = !cur && sh.tipCut && sp.epicormic >= 0.5 ? 1.5 * sp.epicormic
+      : s.rules >= 16 && !cur && sh.tipCut && sh.needleCount > 0 && sh.light > 0.3 ? P.spurStubLen16 : undefined;
     sinks[i].push({ i, kind: apex ? 'apex' : 'pinch', w: sh.light * (apex ? 1 : P.weightPinch * (cur ? 1 : sp.epicormic)), v: 0, min: stub });
   }
   if (sh.stimulus > 0 && canBud && !tipFree && sh.light > 0.2) {
@@ -386,8 +391,9 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
     if (s.rules >= 4 && k.min) {
       // pahýl (v4): ze spících pupenů vyrazí několik výhonů po celé délce pahýlu, nejsilnější nejblíž řezu;
       // vyrůstají z boku, řezná plocha zůstává holá
-      const nbs = 2 + Math.round(3 * sp.epicormic);
-      const total = Math.max(k.v, nbs * 1.3 * sp.epicormic);
+      const spur16 = s.rules >= 16 && sp.epicormic < 0.5; // vyraší krátké výhony nejblíž řezu, nejvýš dva
+      const nbs = spur16 ? Math.min(2, Math.max(N, sh.needleCount)) : 2 + Math.round(3 * sp.epicormic);
+      const total = spur16 ? Math.max(k.v, nbs * P.spurStubLen16) : Math.max(k.v, nbs * 1.3 * sp.epicormic);
       let wsum = 0;
       for (let j = 0; j < nbs; j++) wsum += Math.pow(0.7, j);
       for (let j = 0; j < nbs; j++) {
