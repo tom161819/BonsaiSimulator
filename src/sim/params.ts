@@ -122,6 +122,9 @@ export const P = {
   // dohání (balance = jak velkou část rozdílu za rok), kořeny dorůstají za korunou (rootUp) a bez koruny pomalu
   // ubývají (rootDown); dohánění zásoby čerpá (vigorCost), olistění je doplňuje (vigorGain)
   // v nádobě se velikost kořenů bere z kořenů v nádobě (crownPerRoot = kolik koruny uživí jednotka kořenů)
+  // v20 (modřín): dřevo je dlouho ohebné (násobek meze ohybu a nejmenší mez ve stupních); starý strom tvoří
+  // kratší výhony – od oldFrom let ubývá oldPerYear ročně, nejníž na oldMin
+  larchFlex20: 1.7, larchBendMin20: 28, oldFrom20: 12, oldPerYear20: 0.03, oldMin20: 0.5,
   balance19: 0.6, rootUp19: 0.6, rootDown19: 0.12, vigorCost19: 0.25, vigorGain19: 0.6, crownPerRoot19: 0.8,
   bendSpringFactor: 0.6, // v době jarního růstu se kůra snadno odlupuje – menší bezpečný ohyb
 
@@ -153,7 +156,7 @@ export const POT: Record<PotType, { name: string; growth: number; needle: number
 };
 /** Účinnost stanoviště v původních pravidlech (v1): miska strom živila výrazně hůř. */
 export const POT_GROWTH_V1: Record<PotType, number> = { ground: 1.0, training: 0.85, bonsai: 0.5 };
-export const RULES_LATEST = 19;
+export const RULES_LATEST = 20;
 
 /** Katalog nádob. Velikost se sama nemění – nádobu volí pěstitel při přesazení.
  *  Objem v litrech určuje, kolik kořenů se vejde (P.rootPerLiter); rozměry v cm slouží vykreslení:

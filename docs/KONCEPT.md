@@ -419,3 +419,7 @@ kořeny a korunou (60 % ročně × zásoby). Kořeny dorůstají za korunou, bez
 při přesazení je zmenší o stejný podíl. Dohánění zásoby čerpá, olistění je doplňuje – jeden silný řez strom zvládne,
 opakované holení ho vyčerpá. Brzdění plnou nádobou zůstává (v9). Nahrazuje paměť produkce z v18.
 
+**Pravidla v20 – modřín podle pěstitelských návodů.** Dřevo modřínu zůstává dlouho ohebné: mez ohybu drátem je
+1,7× vyšší a neklesá pod 28°. Starý modřín tvoří na větvích čím dál kratší výhony (od 12 let o 3 % ročně, nejníž
+polovina) – hotový strom tak nepotřebuje časté stříhání.
+

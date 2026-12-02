@@ -386,7 +386,9 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
   if (k.min) k.v = Math.max(k.v, k.min);
   const o = sh.order;
   // v17: na rozvětvené (opakovaně zkracované) větvi jsou nové výhony kratší – počet pupenů se nemění
-  const fine = k.ram ? Math.max(P.ramMin17, Math.pow(P.ramShrink17, k.ram)) : 1;
+  // v20: starý modřín tvoří na větvích čím dál kratší výhony (kmen ne)
+  const old20 = s.rules >= 20 && sp.id === 'larch' && o > 0 ? clamp(1 - (year - P.oldFrom20) * P.oldPerYear20, P.oldMin20, 1) : 1;
+  const fine = (k.ram ? Math.max(P.ramMin17, Math.pow(P.ramShrink17, k.ram)) : 1) * old20;
   const ab = (kind: BudKind, t: number, dir: Vec3, len: number, order: number, isMain: boolean) => addBud(s, sh, kind, t, dir, Math.max(len * fine, fine < 1 ? Math.min(len, P.minShoot) : 0), order, isMain);
   const cap = (o === 0 ? sp.maxLeader : sp.maxLateral) * shootCap9(s);
   const salt = year * 131;
