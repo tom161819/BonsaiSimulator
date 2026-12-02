@@ -206,6 +206,8 @@ export function bendLimit(s: State, sh: Shoot, z = 0): number {
   let deg = clamp((v6 ? P.bendK6 : P.bendK) / (r + 0.25), bMin, P.bendMax);
   // plynulý oblouk namáhá dřevo méně než zlom: mez určuje poloměr ohybu vůči síle větve
   if (z > 0) deg = clamp(Math.max(deg, ((z * sh.len * (v6 ? P.bendStrain6 : P.bendStrain)) / Math.max(r, 0.03)) * (180 / Math.PI)), bMin, P.bendArcMax);
+  // v20: modřín má dřevo dlouho ohebné – i silnější větve a mladý kmen jdou ohnout víc
+  if (s.rules >= 20 && speciesOf(s).id === 'larch') deg = clamp(Math.max(deg * P.larchFlex20, P.larchBendMin20), bMin, z > 0 ? P.bendArcMax : P.bendMax);
   if (s.gdd >= P.flushGdd && s.gdd < P.budSetGdd) deg *= v6 ? P.bendSpringFactor6 : P.bendSpringFactor;
   return (deg * Math.PI) / 180;
 }

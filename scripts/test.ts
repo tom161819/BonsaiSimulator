@@ -940,6 +940,21 @@ test('v19: po řezu koruny strom obráží silou kořenů; po zkrácení kořen�
   assert.ok(shaved.vigor >= 0 && shaved.vigor <= 1 && shaved.stage === 'growing', 'zásoby zůstávají v mezích a strom opakovaný řez přežije');
 });
 
+test('v20: modřín jde ohnout víc než ve v19 a starý tvoří kratší výhony; jiné druhy beze změny', () => {
+  const Y = YEAR;
+  const mk = (rules: number, species: string, years: number) => { const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, species); tl.seek(years * Y + 20); return tl; };
+  const thick = (tl: Timeline) => tl.state.shoots.filter((q) => !q.dead && q.parent >= 0).sort((a, b) => b.area - a.area)[0]; // nejsilnější dřevo mimo patu kmene
+  const a = mk(19, 'larch', 6), b = mk(20, 'larch', 6);
+  assert.ok(bendLimit(b.state, thick(b)) > bendLimit(a.state, thick(a)) * 1.2, 'silné dřevo modřínu se ve v20 ohne víc');
+  const m19 = mk(19, 'maple', 6), m20 = mk(20, 'maple', 6);
+  assert.equal(bendLimit(m20.state, thick(m20)), bendLimit(m19.state, thick(m19)), 'javor beze změny');
+  const mean = (tl: Timeline) => { tl.seek(15 * Y + 250); const yr = Math.floor(tl.state.day / Y); const n = tl.state.shoots.filter((q) => !q.dead && q.bornYear === yr && q.order > 0); return n.reduce((x, q) => x + q.len, 0) / Math.max(1, n.length); };
+  const big = (rules: number) => { const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't25', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch'); return tl; };
+  const o19 = mean(big(19)), o20 = mean(big(20));
+  assert.ok(o19 > 0, 'strom v 16 letech ještě roste');
+  assert.ok(o20 < o19 * 0.97, `starý modřín má kratší výhony (${o20.toFixed(2)} proti ${o19.toFixed(2)} cm)`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
