@@ -342,9 +342,10 @@ function describe(p: Pick): Described | null {
     const kidsL = s.shoots.some((c) => c.parent === sh.id && c.attachT <= t && !c.dead) || sh.buds.some((b) => b.t <= t);
     const inLeaf = s.gdd >= sp.flushGdd && doyOf(s.day) < 230;
     let dangerL = '';
-    if (!leavesLeft && !budsLeft && !kidsL) dangerL = _t("Pod řezem nezůstane list ani živý pupen – tento úsek odumře.");
+    const adv26 = s.rules >= 26 && sh.kind === 'shoot' && sh.light > P.lightLive26; // v26: obrazí i z holého dřeva
+    if (!leavesLeft && !budsLeft && !kidsL && !adv26) dangerL = _t("Pod řezem nezůstane list ani živý pupen – tento úsek odumře.");
     else if (sp.dieback > 0 && yearOf(s.day) > sh.bornYear) dangerL = inLeaf ? _tf("{0}: řezaná větvička může zaschnout až k větvení.", sp.name) : _tf("{0} se má řezat jen v listu. Teď řezaná větvička nejspíš zaschne až k větvení.", sp.name);
-    else if (!leavesLeft && !kidsL && sp.epicormic < 0.5) dangerL = _tf("{0} obráží ze starého dřeva neochotně – nový výhon tu vyrůst nemusí.", sp.name);
+    else if (!leavesLeft && !kidsL && sp.epicormic < 0.5 && !adv26) dangerL = _tf("{0} obráží ze starého dřeva neochotně – nový výhon tu vyrůst nemusí.", sp.name);
     let again = sp.reflush > 0 && inLeaf && s.gdd < 1150 ? _t(" Za pár týdnů z nejvyšších pupenů vyraší znovu.") : _t(" Nové výhony vyrostou z nejvyšších zbylých pupenů příští jaro.");
     // v16: starší větvička zkrácená na pupeny – předem říct, jestli má dost světla se rozvětvit
     // v24: řez mimo dobu růstu – pupeny pod řezem vyraší hned na jaře
@@ -356,7 +357,7 @@ function describe(p: Pick): Described | null {
     const young = sh.elong && sh.kind === 'shoot';
     return {
       title: young ? _t("Zaštípnout letorost") : sub ? _t("Zkrátit větev") : _t("Zkrátit výhon"),
-      detail: `${young ? (s.rules >= 22 ? _tf("Odstraní {0} %. Výhon už nedoroste, zůstane {1}.", pctL, cm(sh.len * t)) : _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t))) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft || winterCut ? again : ''}`,
+      detail: `${young ? (s.rules >= 22 ? _tf("Odstraní {0} %. Výhon už nedoroste, zůstane {1}.", pctL, cm(sh.len * t)) : _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t))) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft || winterCut ? again : adv26 ? _t(" Pod řezem nezbyl list ani pupen, ale dřevo je živé a na světle – založí u řezu nový pupen a obrazí.") : ''}`,
       danger: dangerL, pick,
       action: { type: 'cut', shoot: sh.id, t, label: young ? _tf("Zaštípnut letorost o {0} %", pctL) : sub ? _tf("Zkrácena větev o {0} %", pctL) : _tf("Zkrácen výhon o {0} %", pctL) },
     };

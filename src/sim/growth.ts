@@ -347,7 +347,7 @@ function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][
     // pahýl ochotně obrážejícího druhu vyraší, i když na něj podle síly vrcholů skoro nic nezbude
     // v16: totéž platí pro větvičku zkrácenou na krátké výhony (modřín: svazečky), pokud má dost světla
     const stub = !cur && sh.tipCut && sp.epicormic >= 0.5 ? 1.5 * sp.epicormic
-      : s.rules >= 16 && !cur && sh.tipCut && sh.needleCount > 0 && sh.light > 0.3 ? P.spurStubLen16 : undefined;
+      : s.rules >= 16 && !cur && sh.tipCut && (sh.needleCount > 0 || s.rules >= 26) && sh.light > 0.3 ? P.spurStubLen16 : undefined; // v26: i holý pahýl
     sinks[i].push({ i, kind: apex ? 'apex' : 'pinch', w: sh.light * (apex ? 1 : P.weightPinch * (cur ? 1 : sp.epicormic)), v: 0, min: stub });
   }
   if (sh.stimulus > 0 && canBud && !tipFree && sh.light > 0.2) {

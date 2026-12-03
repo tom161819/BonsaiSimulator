@@ -1093,6 +1093,31 @@ test('v25: nový drát na větvi s jizvou z dřívějška se nepočítá jako za
   assert.ok(!b.biting && b.kept && b.scar, 've v25 nový drát nezarůstá, zůstane na větvi a jizva na kůře zůstává');
 });
 
+test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a obrazí (ve v25 uschly)', () => {
+  const Y = YEAR;
+  const run = (rules: number, doy: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(5 * Y + doy);
+    const s = tl.state, yr = Math.floor(s.day / Y);
+    const hasKid = new Set(s.shoots.filter((q) => !q.dead).map((q) => q.parent));
+    // starší koncové větvičky na světle; řez těsně u báze, kde nezbyde krátký výhon ani pupen
+    const picks = s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear < yr && !hasKid.has(q.id) && q.light > 0.5 && q.len > 2 && Math.round(q.needleCount * 0.08) === 0 && !q.buds.some((b) => b.t <= 0.08)).slice(0, 8);
+    tl.act({ type: 'cutMany', cuts: picks.map((q) => ({ shoot: q.id, t: 0.08 })) });
+    tl.seek(6 * Y + 200);
+    const st = tl.state;
+    const alive = picks.filter((q) => { const sh = st.shoots.find((x) => x.id === q.id); return sh && !sh.dead; }).length;
+    const grew = picks.filter((q) => st.shoots.some((x) => x.parent === q.id && !x.dead)).length;
+    return { n: picks.length, alive, grew };
+  };
+  for (const doy of [120, 20]) {
+    const a = run(25, doy), b = run(26, doy);
+    assert.ok(a.n >= 4, 'jsou větvičky k řezu');
+    assert.equal(a.alive, 0, `den ${doy}: ve v25 všechny uschly`);
+    assert.equal(b.alive, b.n, `den ${doy}: ve v26 žádná neuschla (${b.alive}/${b.n})`);
+    assert.ok(b.grew >= b.n * 0.75, `den ${doy}: a většina do příštího léta obrazila (${b.grew}/${b.n})`);
+  }
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];

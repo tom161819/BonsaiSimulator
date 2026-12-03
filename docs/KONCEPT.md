@@ -444,3 +444,7 @@ uschl. Teď nejvyšší dva uzly pod řezem dostanou pupen hned a převezmou 60 
 s jizvou z dřívějška se hned počítal jako zarůstající a hromadné sundání ho strhlo dřív, než tvar ztuhl. Teď se
 posuzuje jen to, o kolik větev zesílila pod drátem, který na ní je. Jizva na kůře zůstává.
 
+**Pravidla v26 – zkrácená větvička neusychá.** Výhon listnáče nebo modřínu zkrácený tak, že pod řezem nezbyl list
+ani pupen, dřív odumřel. Teď, má-li osvětlení nad 20 %, dostane u řezu náhradní pupen: v době růstu z něj vyraší
+druhé rašení, mimo ni výhon na jaře (v24). Ve stínu usychá jako dřív; bříza si ponechává riziko zasychání po řezu.
+
