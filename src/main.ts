@@ -724,7 +724,19 @@ canvas.addEventListener('pointerdown', (e) => {
     // tažení za větev = ohyb drátem; tažení mimo strom otáčí pohled
     const p = view.pick(e.offsetX, e.offsetY, false, false, true); // jen výhony – pupen by chytil jiný výhon, než je zvýrazněný
     const sh = p && tl.state.shoots.find((x) => x.id === p.shoot);
-    const pl = sh && p.type === 'shoot' ? planBend(tl.state, sh.id, p.t) : null;
+    let pl = sh && p.type === 'shoot' ? planBend(tl.state, sh.id, p.t) : null;
+    // bod ohybu položený na jiném úseku téže větve (drátovaná větev je rozdělená na úseky): chytím-li větev
+    // kdekoli za ním, ohne se v něm – ne až v kloubu úseku, který držím
+    if (sh && p.type === 'shoot' && pivot && pivot.shoot !== sh.id) {
+      const piv = pivot;
+      let child = sh, up = tl.state.shoots.find((x) => x.id === sh.parent);
+      while (up && up.id !== piv.shoot) { child = up; const pid: number = up.parent; up = tl.state.shoots.find((x) => x.id === pid); }
+      if (up && child.attachT >= piv.t - 0.02) {
+        // bod u samého konce úseku = kloub s navazujícím úsekem: ohne se ten od svého začátku
+        const alt = piv.t > 0.94 ? planBend(tl.state, child.id, child.id === sh.id ? p.t : 1) : planBend(tl.state, piv.shoot, 1);
+        if (alt) pl = alt;
+      }
+    }
     if (pl) bend = { ...pl, axis: [0, 1, 0], angle: 0, depth: 0, cx: e.offsetX, cy: e.offsetY };
   }
 });
@@ -1857,6 +1869,7 @@ function wireCheck(frac = 1) {
   floating: () => view.floating,
   camera: (phi: number, dist: number, ty: number, theta = 0) => { view.auto = false; view.phi = phi; view.dist = dist; view.theta = theta; view.target.set(0, ty, 0); },
   state: () => tl.state,
+  pivot: () => pivot,
   jointInfo: () => [...view.jointInfo.entries()].map(([id, v]) => ({ id, ...v })),
   focus: (id: number, distR = 9) => view.focusShoot(id, distR),
   focusAt: (id: number, distCm: number, dy = 0, theta?: number) => { if (theta !== undefined) view.theta = theta; view.focusAt(id, distCm, dy); },
