@@ -1036,6 +1036,18 @@ test('natočení větve kolem osy: směr větve se nemění, co na ní roste, se
   assert.ok(ang(kid2.dir, kid.dir) > 0.05, 'větvička na ní se otočila');
   assert.ok(Math.abs(ang(kid2.dir, br.dir) - ang(kid.dir, br.dir)) < 1e-6, 'a svírá s větví stejný úhel (čisté natočení)');
   assert.ok(Math.abs((br2.twist ?? 0) - 0.4) < 1e-9);
+  assert.ok(br2.wire, 'natočení drží drát');
+  // hned sundaný drát: větvička se vrátí, kde byla
+  const back = mk(); back.act({ type: 'twist', shoot: br.id, angle: 0.4 }); back.act({ type: 'unwire', shoot: br.id });
+  assert.ok(ang(back.state.shoots.find((q) => q.id === kid.id)!.dir, kid.dir) < 1e-6, 'bez zafixování se natočení po sundání drátu vrátí');
+  // po dvou sezónách pod drátem drží; mez se obnovila, takže jde natočit znovu o stejný úhel bez rizika
+  const held = mk(); held.act({ type: 'twist', shoot: br.id, angle: 0.4 }); held.seek(held.state.day + 2 * Y);
+  const hb = held.state.shoots.find((q) => q.id === br.id)!;
+  assert.ok((hb.twistSet ?? 0) > 0.6, `natočení se fixuje (${(hb.twistSet ?? 0).toFixed(2)})`);
+  const before = [...held.state.shoots.find((q) => q.id === kid.id)!.dir] as Vec3;
+  held.act({ type: 'unwire', shoot: br.id });
+  const after = held.state.shoots.find((q) => q.id === kid.id)!.dir;
+  assert.ok(ang(after, before) < 0.4 * (1 - (hb.twistSet ?? 0)) + 0.02, 'po sundání se vrátí jen nezafixovaný podíl');
   const c = mk(); c.act({ type: 'twist', shoot: br.id, angle: 3.1 });
   assert.equal(c.state.shoots.find((q) => q.id === br.id)!.dead, true, 'natočení o 178° větev zlomí');
 });

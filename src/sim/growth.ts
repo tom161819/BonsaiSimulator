@@ -786,6 +786,7 @@ export function step(s: State) {
       // tvar fixují nové letokruhy: silnější dřevo potřebuje víc sezón; drát mezitím zarůstá
       const r = Math.sqrt(sh.area / Math.PI);
       sh.wire.set = Math.min(1, sh.wire.set + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r));
+      if (sh.twist) sh.twistSet = Math.min(1, (sh.twistSet ?? 0) + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r)); // natočení se fixuje stejně rychle
       if (sh.area > sh.wire.area0 * (leafy ? sp.wireBite : P.wireBite)) sh.scar = true;
     }
     if (sh.elong) {

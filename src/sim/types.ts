@@ -70,8 +70,9 @@ export interface Shoot {
   stimulus: number; // podnět k tvorbě zpětných pupenů po řezu
   /** v23: kolik stupňů prověšení (+) nebo napřimování (−) výhonu letos ještě zbývá a kolik připadá na den */
   sagLeft?: number; sagStep?: number;
-  /** natočení kolem vlastní osy drátem (rad, se znaménkem) – sčítá se, nad mez dřevo praskne */
-  twist?: number;
+  /** natočení kolem vlastní osy, které drží drát (rad, se znaménkem), a jak moc už ho drží dřevo (0..1).
+   *  Po sundání drátu se nezafixovaný podíl vrátí; dřevo namáhá jen nezafixovaný podíl. */
+  twist?: number; twistSet?: number;
   light: number; // 0..1 oslunění
   leafLight?: number; // v10: světlo u listů výhonu (jemná mřížka, započítává i listy ve stejném shluku)
   shadedYear?: number; // v10: rok, kdy výhon kvůli stínu shodil listy (nebo je vůbec nevyrašil)

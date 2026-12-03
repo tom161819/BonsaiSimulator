@@ -12,7 +12,7 @@ import type { Quality } from './scenery';
 import { dateOf } from './sim/climate';
 import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf } from './sim/util';
 import type { Action, ActionInput, PotType, Shoot, State, Vec3 } from './sim/types';
-import { bendShoot, deadwood, splitShoot, wholeBranch , twistLimit, twistRisk, twistShoot } from './sim/actions';
+import { bendShoot, deadwood, splitShoot, wholeBranch , twistLimit, twistRisk, twistShoot, twistStrain } from './sim/actions';
 import { computeLeafLight } from './sim/light';
 import { createKeyHints } from './keyhints';
 import { SPECIES, SPECIES_ORDER, speciesOf } from './sim/species';
@@ -191,7 +191,9 @@ function describeWire(p: Pick): Described | null {
   }
   const fromPivot = pivot && pivot.shoot === sh.id && pl && pl.at > 0 ? _t(" od bodu ohybu") : '';
   if (sh.wire) {
-    const hold = Math.round(sh.wire.set * 100);
+    // drát, který jen drží natočení kolem osy (bez ohybu), se hodnotí podle zafixování natočení
+    const twOnly = !!sh.twist && sh.wire.angle === 0;
+    const hold = Math.round((twOnly ? sh.twistSet ?? 0 : sh.twist ? Math.min(sh.wire.set, sh.twistSet ?? 0) : sh.wire.set) * 100);
     return {
       title: _t("Sundat drát"), pick,
       detail: _tf("Tvar zatím drží z {0} %{1}. Tažením můžete větev doohnout{2}{3}; Ctrl + klik položí bod ohybu.", hold, hold < 100 ? _t(" – zbytek ohybu se vrátí") : '', fromPivot, pl ? _tf(" (ohne se {0} před rukou)", cm(pl.zone)) : ''),
@@ -807,7 +809,7 @@ canvas.addEventListener('pointermove', (e) => {
           ? _tf("Ohyb {0}°{1}{2}{3} · riziko prasknutí {4} % (bezpečně do {5}°)", deg(bend.angle), more, radius, dep, Math.round(risk * 100), deg(bend.safe))
           : _tf("Ohyb {0}°{1}{2}{3} · bezpečně do {4}°{5}", deg(bend.angle), more, radius, dep, deg(bend.safe), more ? _t(" navíc") : '');
         if (tw || twisting) {
-          const lim = twistLimit(bend.base, tgt), had = tgt.twist ?? 0;
+          const lim = twistLimit(bend.base, tgt), had = twistStrain(tgt);
           const tt = twRisk > 0
             ? _tf("Natočení kolem osy {0}° · riziko prasknutí {1} % (bezpečně do {2}°)", deg(Math.abs(tw)), Math.round(twRisk * 100), deg(Math.max(0, lim - Math.abs(had))))
             : _tf("Natočení kolem osy {0}° · bezpečně do {1}°", deg(Math.abs(tw)), deg(Math.max(0, lim - Math.abs(had))));

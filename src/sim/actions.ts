@@ -252,14 +252,18 @@ export const twistLimit = (s: State, sh: Shoot) => bendLimit(s, sh, 0);
 /** Riziko prasknutí při natočení o `angle` navíc k tomu, co už větev má: od meze roste, při dvojnásobku je jisté. */
 export function twistRisk(s: State, sh: Shoot, angle: number): number {
   const safe = twistLimit(s, sh);
-  return clamp((Math.abs((sh.twist ?? 0) + angle) - safe) / safe, 0, 1);
+  return clamp((Math.abs(twistStrain(sh) + angle) - safe) / safe, 0, 1);
 }
+/** Natočení, které dřevo ještě nedrží (rad): jen to ho namáhá – zafixované natočení je nový výchozí stav. */
+export const twistStrain = (sh: Shoot) => (sh.twist ?? 0) * (1 - (sh.twistSet ?? 0));
 /** Natočení větve kolem její osy bez ohybu: výhon od svého začátku i se vším, co na něm roste. */
 export function twistShoot(s: State, id: number, angle: number) {
   const sh = s.shoots.find((x) => x.id === id);
   if (!sh || sh.dead || sh.elong) return;
   rotateSubtree(s, id, sh.dir, angle);
-  sh.twist = (sh.twist ?? 0) + angle;
+  // další natočení: dosud zafixovaný podíl zůstává výchozím stavem, fixuje se znovu jen nezafixovaný zbytek + nové
+  sh.twist = twistStrain(sh) + angle;
+  sh.twistSet = 0;
 }
 function twist(s: State, id: number, angle: number) {
   const sh = s.shoots.find((x) => x.id === id);
@@ -277,6 +281,8 @@ function twist(s: State, id: number, angle: number) {
     return;
   }
   twistShoot(s, id, angle);
+  // natočení drží drát: bez něj by se větev hned vrátila
+  if (!sh.wire) sh.wire = { day: s.day, axis: [0, 1, 0], angle: 0, z: 0, set: 0, area0: sh.area };
 }
 
 /** Sundání drátu: co dřevo ještě nedrží, to se vrátí zpět. */
@@ -284,6 +290,8 @@ function unwire(s: State, id: number) {
   const sh = s.shoots.find((x) => x.id === id);
   if (!sh || !sh.wire) return;
   const w = sh.wire;
+  // natočení kolem osy: co dřevo ještě nedrží, se vrátí
+  if (sh.twist) { const back = -twistStrain(sh); sh.twist = 0; sh.twistSet = 0; rotateSubtree(s, id, sh.dir, back); }
   if (s.rules >= 8 && w.z > 0 && sh.arc) {
     // v8: větev se vrátí k tomu, co dřevo drží (dřívější zarostlý oblouk + zdřevnatělý podíl nového ohybu)
     const h = heldArc(sh);
