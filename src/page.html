@@ -254,6 +254,8 @@
   .spCard p { margin: 0; font-size: 12.5px; line-height: 1.4; } .spCard p.care { color: var(--muted); }
   .spCard button { align-self: flex-start; margin-top: auto; }
   #chooser header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 1100px; margin: 0 auto 12px; }
+  .startPot { max-width: 1100px; box-sizing: border-box; margin: 0 auto 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .startPot label { font-weight: 600; } .startPot select { min-width: 220px; } .startPot .hint { margin: 0; flex: 1 1 320px; }
   #chooser header h1 { font-size: 22px; } #chooser header h1 i { display: inline; margin-left: 8px; }
   #shelf header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto 14px; }
   #shelf header h1 { font-size: 22px; } #shelf header h1 i { display: inline; margin-left: 8px; }
@@ -800,17 +802,22 @@
     <h1>Nové semínko <i>vyberte druh</i></h1>
     <button id="chooserClose">Zpět ke stromu</button>
   </header>
+  <div class="startPot panel">
+    <label for="startPot">Výchozí nádoba</label>
+    <select id="startPot" aria-describedby="startPotHint"></select>
+    <p class="hint" id="startPotHint">Do čeho semínko zasadíte. Ve větší nádobě nebo v půdě strom rychleji sílí, v malé zůstává drobný. Nádobu jde kdykoli změnit přesazením.</p>
+  </div>
   <div id="speciesList"></div>
 </div>
 <div id="shelf" hidden>
   <header>
     <h1><span id="shelfTitle">Moje sbírka</span> <i id="shelfCount"></i></h1>
-    <button id="shelfClose">Zpět ke stromu</button>
+    <span class="row"><button id="shelfNew" class="primary" title="Vybrat druh a nádobu a zasadit nové semínko">+ Nový strom</button><button id="shelfClose">Zpět ke stromu</button></span>
   </header>
   <div class="shelfBody">
     <aside class="userCard panel" aria-label="Hráč"></aside>
     <div class="shelfMain">
-      <p id="shelfEmpty" hidden>Sbírka je zatím prázdná. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.</p>
+      <p id="shelfEmpty" hidden>Sbírka je zatím prázdná. Tlačítkem „Uložit strom“ uložíte strom ve stavu, v jakém právě je.</p>
       <div id="bench"></div>
     </div>
   </div>
