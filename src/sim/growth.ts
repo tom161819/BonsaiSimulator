@@ -115,7 +115,7 @@ function lateralDir(s: State, sh: Shoot, i: number, n: number, theta: number, sa
 
 // ---------------------------------------------------------------- pupeny
 
-interface Sink { i: number; kind: 'apex' | 'pinch' | 'back'; w: number; v: number; min?: number; h?: number; ram?: number; } // h = výšková váha (v7)
+interface Sink { i: number; kind: 'apex' | 'pinch' | 'back'; w: number; v: number; min?: number; h?: number; ram?: number; imb?: number; } // h = výšková váha (v7)
 
 /** Zakládání pupenů (červenec): rozdělí růstový rozpočet stromu mezi růstové vrcholy
  *  a uloží do pupenů předurčenou délku příštích výhonů. */
@@ -162,6 +162,7 @@ function runBudSet(s: State) {
   const juv = leafy && s.rules >= 5 ? 1 + sp.juvenile / (1 + prod / P.juvenileScale) : 1;
   // v18 (olistěné druhy): strom po silném řezu neobráží jen podle toho, co mu zbylo, ale i ze zásob
   let prodG = prod;
+  let imb = 0; // v21: jak moc kořeny převyšují korunu (0..1, váženo zásobami)
   if (leafy && s.rules >= 19) {
     // v19: koruna dorůstá do velikosti, na kterou má strom kořeny
     // ve volné půdě kořeny volně dorůstají za korunou; v nádobě je jejich velikost daná kořeny v nádobě
@@ -171,6 +172,7 @@ function runBudSet(s: State) {
     prodG = prod + P.balance19 * v * gap;
     // přebytek kořenů probouzí spící pupeny po celém stromě (stejně jako uvolněná vrcholová dominance)
     if (cap > 0) rel = Math.max(rel, clamp((v * gap) / cap, 0, 1));
+    if (cap > 0 && s.rules >= 21) imb = clamp((v * gap) / cap, 0, 1);
     s.vigor = cap > 0 ? clamp(v - P.vigorCost19 * (gap / cap) + P.vigorGain19 * (prod / cap), 0, 1) : 1;
     s.rootCap = inPot ? cap : prod > cap ? cap + P.rootUp19 * (prod - cap) : cap - P.rootDown19 * (cap - prod);
   } else if (leafy && s.rules >= 18) {
@@ -195,7 +197,7 @@ function runBudSet(s: State) {
   for (let i = 0; i < n; i++) {
     const sh = s.shoots[i];
     if (sh.dead || sh.kind === 'hypocotyl') { sh.stimulus = 0; continue; }
-    if (leafy) { leafySinks(s, sp, sh, i, kids, sinks, year, crowded, rel); if (apical) for (const k of sinks[i]) k.h = hk[i]; if (ram[i]) for (const k of sinks[i]) k.ram = ram[i]; sh.stimulus = 0; continue; }
+    if (leafy) { leafySinks(s, sp, sh, i, kids, sinks, year, crowded, rel, imb); if (imb > 0) for (const k of sinks[i]) k.imb = imb; if (apical) for (const k of sinks[i]) k.h = hk[i]; if (ram[i]) for (const k of sinks[i]) k.ram = ram[i]; sh.stimulus = 0; continue; }
     const hasNeedles = sh.needleCount > 0 && sh.needleLive > 0.3;
     const tipFree = !kids[i].some((c) => s.shoots[c].attachT > 0.98) && !sh.buds.some((b) => b.t > 0.98);
     if (sh.light < P.lightDeath) sh.shedding = true;
@@ -328,7 +330,7 @@ const nodesOf = (sp: Species, sh: Shoot) => Math.max(1, Math.round(sh.len / sp.i
 
 /** Kde na výhonu smí vzniknout pupen. Letorost nese pupeny v úžlabí listů; starší dřevo jen tam, kde
  *  zůstaly živé spící pupeny nebo krátké výhony (podle druhu obráží ochotně, nebo skoro vůbec). */
-function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][], sinks: Sink[][], year: number, crowded: boolean, rel = 0) {
+function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][], sinks: Sink[][], year: number, crowded: boolean, rel = 0, imb = 0) {
   const cur = sh.bornYear === year;
   if (cur) sh.dormant = nodesOf(sp, sh);
   if (sh.light < sp.lightDeath) { sh.dormant = 0; return; } // zastíněný úsek zakrní
@@ -353,6 +355,16 @@ function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][
     if (rnd(s.seed, sh.id, year * 31 + 5) < p) {
       const cnt = rnd(s.seed, sh.id, year * 31 + 6) < 0.4 ? 2 : 1;
       for (let k = 0; k < Math.min(cnt, sh.dormant ?? 0); k++) sinks[i].push({ i, kind: 'back', w: sh.light * P.weightBack * 1.5, v: 0 });
+    }
+  } else if (imb > P.imbFrom21 && !tipFree && sh.light > 0.2 && !crowded && (canBud || (!cur && sh.needleCount > 0) || imb > 0.5)) {
+    // v21: po silném řezu (kořeny výrazně převyšují korunu) obrazí i staré dřevo – ze spících pupenů
+    // a z krátkých výhonů s jehlicemi; čím větší nepoměr, tím jistěji a tím víc pupenů
+    // holé staré dřevo bez pupenů obrazí jen při velkém nepoměru a podle ochoty druhu (adventivní pupeny)
+    const live = canBud || (!cur && sh.needleCount > 0);
+    const p = Math.min(0.95, sp.backbud * P.imbBack21 * imb * 2.2) * sh.light * (live ? 1 : Math.max(0.6, sp.epicormic + 0.2));
+    if (rnd(s.seed, sh.id, year * 31 + 9) < p) {
+      const cnt = imb > 0.6 && rnd(s.seed, sh.id, year * 31 + 10) < 0.6 ? 2 : 1;
+      for (let k = 0; k < cnt; k++) sinks[i].push({ i, kind: 'back', w: sh.light * P.weightBack * 1.5 * (1 + 2 * imb), v: 0 });
     }
   } else if (rel > 0 && canBud && !tipFree && sh.light > 0.2 && !crowded) {
     // v14: uvolněná dominance probudí spící pupeny (u modřínu krátké výhony) i tam, kde se neřezalo
@@ -390,7 +402,9 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
   const old20 = s.rules >= 20 && sp.id === 'larch' && o > 0 ? clamp(1 - (year - P.oldFrom20) * P.oldPerYear20, P.oldMin20, 1) : 1;
   const fine = (k.ram ? Math.max(P.ramMin17, Math.pow(P.ramShrink17, k.ram)) : 1) * old20;
   const ab = (kind: BudKind, t: number, dir: Vec3, len: number, order: number, isMain: boolean) => addBud(s, sh, kind, t, dir, Math.max(len * fine, fine < 1 ? Math.min(len, P.minShoot) : 0), order, isMain);
-  const cap = (o === 0 ? sp.maxLeader : sp.maxLateral) * shootCap9(s);
+  // v21: při velkém přebytku kořenů se síla rozdělí do víc kratších výhonů, ne do jednoho obřího
+  const im = k.imb ?? 0;
+  const cap = (o === 0 ? sp.maxLeader : sp.maxLateral) * shootCap9(s) * (1 - P.imbCap21 * im);
   const salt = year * 131;
   const N = Math.max(1, sh.dormant ?? 1);
   const per = sp.phyllotaxis === 'opposite' ? 2 : 1;
@@ -444,7 +458,7 @@ function expandLeafy(s: State, sp: Species, sh: Shoot, k: Sink, year: number) {
     sh.dormant = Math.max(0, N - nb);
   } else {
     const t = 0.25 + 0.6 * rnd(s.seed, sh.id, salt + 60 + sh.buds.length);
-    ab('back', t, axilDir(s, sp, sh, sh.buds.length + 1, salt + 70), Math.min(P.maxBackShoot * 1.5, k.v), o + 1, false);
+    ab('back', t, axilDir(s, sp, sh, sh.buds.length + 1, salt + 70), Math.min(P.maxBackShoot * 1.5 * (1 + 2 * im), k.v), o + 1, false);
     sh.dormant = Math.max(0, N - 1);
   }
 }

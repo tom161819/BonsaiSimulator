@@ -82,12 +82,16 @@ function cut(s: State, id: number, t: number) {
     removeSubtrees(s, gone);
     sh.buds = sh.buds.filter((b) => b.t <= t);
     const sp = speciesOf(s);
-    const removed = sh.len * (1 - t);
+    // v22 (olistěné druhy): zaštípnutý rostoucí letorost už nedorůstá – končí u řezu; co mělo ještě vyrůst, se
+    // počítá mezi odstraněné a jde do druhého rašení (rozvětvení)
+    const stop22 = s.rules >= 22 && sp.kind === 'leafy' && sh.elong && sh.kind === 'shoot' && sh.targetLen > 0;
+    const grown = stop22 ? Math.min(1, sh.len / sh.targetLen) : 1;
+    const removed = stop22 ? sh.targetLen - sh.len * t : sh.len * (1 - t);
     if (sh.kind === 'hypocotyl') sh.needleCount = 0; // dělohy sedí na vrcholu
     else if (sp.kind === 'leafy') {
-      sh.needleCount = Math.round(sh.needleCount * t);
+      sh.needleCount = stop22 ? Math.max(1, Math.round(sh.needleCount * t * grown)) : Math.round(sh.needleCount * t);
       // ochotně obrážející druhy mají spící pupeny po celém dřevě – na pahýlu vždy aspoň jeden zůstane
-      if (sh.dormant !== undefined) sh.dormant = Math.max(sp.epicormic >= 0.5 ? 1 : 0, Math.round(sh.dormant * t));
+      if (sh.dormant !== undefined) sh.dormant = Math.max(sp.epicormic >= 0.5 ? 1 : 0, Math.round(sh.dormant * t * grown));
       // v15: na starším dřevě jsou listy na krátkých výhonech (u modřínu svazečky) – zůstal-li pod řezem aspoň
       // jeden, nese živý pupen a pahýl neodumře ani při řezu v bezlistém stavu
       if (s.rules >= 15 && yearOf(s.day) > sh.bornYear && sh.needleCount > 0) sh.dormant = Math.max(sh.dormant ?? 0, 1);
@@ -119,6 +123,7 @@ function cut(s: State, id: number, t: number) {
     }
     sh.targetLen *= t;
     sh.len *= t;
+    if (stop22) { sh.targetLen = sh.len; sh.elong = false; }
     for (const c of s.shoots) if (c.parent === id) c.attachT /= t;
     for (const b of sh.buds) b.t /= t;
     sh.tipCut = true;

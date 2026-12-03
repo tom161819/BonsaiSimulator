@@ -345,6 +345,8 @@
   .bName { grid-area: n; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bWho { grid-area: w; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bScore { grid-area: s; align-self: center; font-weight: 600; color: #c98a0b; font-variant-numeric: tabular-nums; }
+  #askSaveBox { zoom: var(--uis, 1); width: min(420px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px; background: var(--panel-solid); box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5); animation: pickIn .14s ease-out; }
+  #askSaveBox h1 { font-size: 18px; } #askSaveBox .hint { margin: 0; font-size: 13px; }
   .modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(10, 16, 13, 0.45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); padding: 16px; }
   .modal[hidden] { display: none; }
   #authForm { zoom: var(--uis, 1); width: min(380px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--panel-solid); box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5); animation: pickIn .14s ease-out; }
@@ -867,6 +869,17 @@
     <div class="lFlags langPick" role="group" aria-label="Jazyk"></div>
   </div>
 </div>
+<div id="askSave" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="askSaveTitle">
+  <div class="panel" id="askSaveBox">
+    <h1 id="askSaveTitle">Uložit rozpracovaný strom?</h1>
+    <p class="hint" id="askSaveText">Nový strom nahradí ten rozpracovaný. Chcete ho nejdřív uložit do sbírky?</p>
+    <div class="row">
+      <button id="askSaveYes" class="primary">Uložit a pokračovat</button>
+      <button id="askSaveNo">Neukládat</button>
+      <button id="askSaveCancel">Zrušit</button>
+    </div>
+  </div>
+</div>
 <div id="xferDlg" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="xferTitle">
   <div class="panel" id="xferBox">
     <h1 id="xferTitle">Přenést sbírku</h1>
@@ -934,7 +947,9 @@
   <p class="hint">Najetím myší se volba hned ukáže, kliknutím se uloží. Fotky pozadí a desek: Poly Haven (CC0).</p>
   <section>
     <h2>Pravidla růstu</h2>
-    <select id="rules" style="width:100%" aria-label="Verze pravidel růstu" title="Verze pravidel růstu. v1 = původní; v2 = miska strom uživí, slabé výhony se větví, seříznutý vrchol nahradí větev; v3 = navíc soběstačné větve (spodní větve neodumírají kvůli silnému vrcholu); v6 = tolerantnější drátování; v7 = vrcholová dominance listnáčů a modřínu (strom roste hlavně nahoře, spodní patra méně obrůstají, zkrácený kmen vyžene nový vrchol); v8 = opakované drátování počítá jen ohyb navíc proti tvaru, který větev už drží; v9 = nádoba růst opravdu omezuje (přerostlý strom stagnuje a po letech chřadne, dokud ho nepřesadíte); v10 = na drobných výhonech jsou listy menší, zastíněné listy žloutnou a opadávají, nástroj Listy na prosvětlení; v11 = výhonky z druhého rašení po zaštípnutí si zakládají pupeny a v zimě neusychají; v12 = v nádobě roste plevel a bere kořenům místo; v13 = výhonky z druhého rašení po zkrácení listnáče v době růstu vyrůstají u řezu (dřív mohly viset ve vzduchu za koncem větve); v14 = zkrácení vrcholu uvolní vrcholovou dominanci listnáčů a modřínu: spodní patra zesílí a obrazí i ze spících pupenů, zaštípnutý výhon se větví i při menší síle. v15 = větev zkrácená v bezlistém stavu neodumře, když pod řezem zůstal krátký výhon s pupenem. v16 = větvička zkrácená na krátké výhony (pupeny) z nich příští jaro vyžene až dva nové výhony, i ve spodních patrech; v17 = na opakovaně zkracované (rozvětvené) větvi rostou nové výhony kratší, takže hotový obláček potřebuje méně údržby; v18 = strom má zásoby: po silném řezu obráží silou z předchozích let, ne jen podle toho, kolik listí mu zbylo (zásoby se za pár let vyčerpají); v19 = rovnováha kořenů a koruny: koruna dorůstá do velikosti, na kterou má strom kořeny – po řezu koruny silně obráží, po zkrácení kořenů zpomalí, opakovaný silný řez zásoby vyčerpá; v20 = modřín má dřevo dlouho ohebné (jdou ohnout i silnější větve) a starý modřín tvoří na větvích kratší výhony. Přechod z v13 a novějších na nejnovější pravidla platí až ode dneška, dosavadní růst nemění.">
+    <select id="rules" style="width:100%" aria-label="Verze pravidel růstu" title="Verze pravidel růstu. v1 = původní; v2 = miska strom uživí, slabé výhony se větví, seříznutý vrchol nahradí větev; v3 = navíc soběstačné větve (spodní větve neodumírají kvůli silnému vrcholu); v6 = tolerantnější drátování; v7 = vrcholová dominance listnáčů a modřínu (strom roste hlavně nahoře, spodní patra méně obrůstají, zkrácený kmen vyžene nový vrchol); v8 = opakované drátování počítá jen ohyb navíc proti tvaru, který větev už drží; v9 = nádoba růst opravdu omezuje (přerostlý strom stagnuje a po letech chřadne, dokud ho nepřesadíte); v10 = na drobných výhonech jsou listy menší, zastíněné listy žloutnou a opadávají, nástroj Listy na prosvětlení; v11 = výhonky z druhého rašení po zaštípnutí si zakládají pupeny a v zimě neusychají; v12 = v nádobě roste plevel a bere kořenům místo; v13 = výhonky z druhého rašení po zkrácení listnáče v době růstu vyrůstají u řezu (dřív mohly viset ve vzduchu za koncem větve); v14 = zkrácení vrcholu uvolní vrcholovou dominanci listnáčů a modřínu: spodní patra zesílí a obrazí i ze spících pupenů, zaštípnutý výhon se větví i při menší síle. v15 = větev zkrácená v bezlistém stavu neodumře, když pod řezem zůstal krátký výhon s pupenem. v16 = větvička zkrácená na krátké výhony (pupeny) z nich příští jaro vyžene až dva nové výhony, i ve spodních patrech; v17 = na opakovaně zkracované (rozvětvené) větvi rostou nové výhony kratší, takže hotový obláček potřebuje méně údržby; v18 = strom má zásoby: po silném řezu obráží silou z předchozích let, ne jen podle toho, kolik listí mu zbylo (zásoby se za pár let vyčerpají); v19 = rovnováha kořenů a koruny: koruna dorůstá do velikosti, na kterou má strom kořeny – po řezu koruny silně obráží, po zkrácení kořenů zpomalí, opakovaný silný řez zásoby vyčerpá; v20 = modřín má dřevo dlouho ohebné (jdou ohnout i silnější větve) a starý modřín tvoří na větvích kratší výhony; v21 = strom seříznutý na pahýl nevyžene jeden obří výhon: přírůstky jsou kratší a obrazí i níž, ze spících pupenů a krátkých výhonů na starém dřevě; v22 = zaštípnutý rostoucí letorost už nedorůstá a rozvětví se. Přechod z v13 a novějších na nejnovější pravidla platí až ode dneška, dosavadní růst nemění.">
+      <option value="22">Pravidla v22</option>
+      <option value="21">Pravidla v21</option>
       <option value="20">Pravidla v20</option>
       <option value="19">Pravidla v19</option>
       <option value="18">Pravidla v18</option>

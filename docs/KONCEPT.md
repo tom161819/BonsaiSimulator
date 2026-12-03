@@ -423,3 +423,12 @@ opakované holení ho vyčerpá. Brzdění plnou nádobou zůstává (v9). Nahra
 1,7× vyšší a neklesá pod 28°. Starý modřín tvoří na větvích čím dál kratší výhony (od 12 let o 3 % ročně, nejníž
 polovina) – hotový strom tak nepotřebuje časté stříhání.
 
+**Pravidla v21 – obrážení po silném řezu.** Když kořeny výrazně převyšují korunu (nepoměr nad 25 %), zkrátí se
+nejvyšší možná délka výhonů (až o 60 %) a staré dřevo s dostatkem světla zakládá zpětné pupeny – ze spících
+pupenů i z krátkých výhonů s jehlicemi, při velkém nepoměru po dvou. Tyto výhony smějí být až třikrát delší než
+běžné zpětné. Strom seříznutý na pahýl tak obrazí víc kratšími výhony po celé výšce místo jednoho metrového.
+
+**Pravidla v22 – zaštípnutí zastaví růst.** Zaštípnutý rostoucí letorost listnáče nebo modřínu končí u řezu (dřív
+dorostl na zkrácenou cílovou délku); délka, která měla ještě vyrůst, se počítá do druhého rašení, takže se výhon
+rozvětví.
+

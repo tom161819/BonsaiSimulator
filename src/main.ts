@@ -350,7 +350,7 @@ function describe(p: Pick): Described | null {
     const young = sh.elong && sh.kind === 'shoot';
     return {
       title: young ? _t("Zaštípnout letorost") : sub ? _t("Zkrátit větev") : _t("Zkrátit výhon"),
-      detail: `${young ? _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t)) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft ? again : ''}`,
+      detail: `${young ? (s.rules >= 22 ? _tf("Odstraní {0} %. Výhon už nedoroste, zůstane {1}.", pctL, cm(sh.len * t)) : _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t))) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft ? again : ''}`,
       danger: dangerL, pick,
       action: { type: 'cut', shoot: sh.id, t, label: young ? _tf("Zaštípnut letorost o {0} %", pctL) : sub ? _tf("Zkrácena větev o {0} %", pctL) : _tf("Zkrácen výhon o {0} %", pctL) },
     };
@@ -490,7 +490,18 @@ function refresh() {
     const show = s.rootCap !== undefined && s.rootCap > 0;
     $('sBalL').hidden = $('sBal').hidden = !show;
     if (show) {
-      const r = Math.round((s.production / s.rootCap!) * 100), v = Math.round((s.vigor ?? 1) * 100);
+      // koruna a kořeny podle dnešního stavu (ne podle posledního zakládání pupenů): po řezu nebo přesazení
+      // se údaj změní hned. Koruna = olistění, které strom nese (v zimě to, které vyraší), vážené světlem.
+      const sp = speciesOf(s);
+      let crown = 0;
+      const bare = doyOf(s.day) >= sp.colorDoy || s.gdd < sp.flushGdd; // bez listí: počítá se olistění, které na jaře vyraší
+      for (const q of s.shoots) {
+        if (q.dead || q.needleCount <= 0 || (!bare && q.needleLive <= 0)) continue;
+        const size = q.needleLen / sp.leafLen;
+        crown += q.needleCount * sp.leafUnits * size * size * (bare ? 1 : q.needleLive) * (q.kind === 'shoot' ? 1 : 1.6) * (s.rules >= 10 ? P.leafComp10 : 1) * (0.25 + 0.75 * q.light);
+      }
+      const cap = s.pot !== 'ground' ? P.crownPerRoot19 * s.roots : s.rootCap!;
+      const r = cap > 0 ? Math.round((crown / cap) * 100) : 0, v = Math.round((s.vigor ?? 1) * 100);
       $('sBal').textContent = _tf("{0} % · zásoby {1} %", Math.min(999, r), v);
       $('sBal').className = v < 30 ? 'warn' : '';
     }
@@ -1077,7 +1088,8 @@ function pinchList(s: State): { shoot: number; t: number }[] {
   const sp = speciesOf(s), yr = yearOf(s.day);
   if (sp.kind !== 'leafy') return [];
   // rostoucí letorost se měří konečnou délkou, na kterou by dorostl – jinak by po zaštípnutí v červnu zůstal dlouhý
-  const full = (q: Shoot) => (q.elong ? Math.max(q.len, q.targetLen) : q.len);
+  // (od v22 zaštípnutý letorost nedorůstá, takže se měří tím, co už narostlo)
+  const full = (q: Shoot) => (q.elong && s.rules < 22 ? Math.max(q.len, q.targetLen) : q.len);
   return s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order > 0 && !q.tipCut && full(q) > 3.2 * sp.internode)
     .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (2.3 * sp.internode) / full(q))) }));
 }
@@ -2066,6 +2078,8 @@ const START_POTS = (): { id: string; name: string }[] => [
   ...POTS.filter((p) => p.type === 'ground').map((p) => ({ id: p.id, name: p.name })),
   ...[1, 2.5, 6].map((l) => potOf('oval', l)).filter((p) => !!p).map((p) => ({ id: p!.id, name: _tf("Bonsajová miska: {0}", p!.name) })),
 ];
+/** hráč už na dotaz „uložit rozpracovaný strom?“ odpověděl – tlačítko Zasadit se neptá podruhé */
+let replaceOk = false;
 function renderChooser() {
   const list = $('speciesList');
   list.innerHTML = '';
@@ -2083,7 +2097,7 @@ function renderChooser() {
     const btn = document.createElement('button');
     btn.className = 'primary'; btn.textContent = _t("Zasadit semínko"); btn.id = `plant-${id}`;
     let armed = 0;
-    const fresh = tl.state.stage === 'seed' && !tl.actions.length;
+    const fresh = replaceOk || (tl.state.stage === 'seed' && !tl.actions.length);
     btn.onclick = () => {
       if (!fresh && Date.now() - armed > 10000) { armed = Date.now(); btn.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
@@ -2099,8 +2113,27 @@ function renderChooser() {
     list.appendChild(card);
   }
 }
-$('reset').onclick = () => { playing = false; renderChooser(); $('chooser').hidden = false; refresh(); };
-$('shelfNew').onclick = () => { $('shelf').hidden = true; $('reset').click(); };
+/** Nový strom: je-li rozpracovaný strom (už vyklíčený), nejdřív se zeptat, jestli ho uložit do sbírky. */
+function openChooser() {
+  playing = false;
+  const show = () => { renderChooser(); $('chooser').hidden = false; refresh(); };
+  replaceOk = false;
+  if (tl.state.stage === 'seed') { show(); return; }
+  const dlg = $('askSave');
+  const done = (go: boolean) => { dlg.hidden = true; if (go) { replaceOk = true; show(); } };
+  $('askSaveYes').onclick = async () => {
+    const b = $<HTMLButtonElement>('askSaveYes'); b.disabled = true;
+    try { await ($('keep').onclick as unknown as () => Promise<void>)(); } finally { b.disabled = false; }
+    done(true);
+  };
+  $('askSaveNo').onclick = () => done(true);
+  $('askSaveCancel').onclick = () => done(false);
+  dlg.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+  dlg.hidden = false;
+  $('askSaveYes').focus();
+}
+$('reset').onclick = openChooser;
+$('shelfNew').onclick = () => { $('shelf').hidden = true; openChooser(); };
 $('chooserClose').onclick = () => { $('chooser').hidden = true; };
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
