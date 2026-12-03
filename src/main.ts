@@ -2,7 +2,7 @@
 
 import { Timeline } from './sim/timeline';
 import { TreeView, Pick, wireGauge } from './render/view';
-import { GLAZES, P, POT, POTS, POT_FAMILIES, POT_VOLUMES, MAX_YEARS, RULES_LATEST, WEEDS, familyOf, potById, potOf } from './sim/params';
+import { GLAZES, P, POT, POTS, POT_FAMILIES, POT_VOLUMES, MAX_YEARS, RULES_LATEST, START_POT, WEEDS, familyOf, potById, potOf } from './sim/params';
 import type { PotSpec } from './sim/params';
 import { createPicker, uiZoom } from './picker';
 import { createBackend, czError, shrinkThumb, type CloudTree } from './online';
@@ -1114,7 +1114,7 @@ function loadShelf(): Kept[] {
 function saveShelf(list: Kept[]): boolean {
   try { localStorage.setItem(SHELF, JSON.stringify(list)); return true; } catch { return false; }
 }
-function syncShelfBtn() { const n = loadShelf().length; $('shelfBtn').textContent = n ? _tf("Moje sbírka ({0})", n) : _t("Moje sbírka"); }
+function syncShelfBtn() { const n = loadShelf().length, c = $('shelfBtnCount'); c.hidden = !n; c.textContent = String(n); $('shelfBtn').setAttribute('aria-label', n ? _tf("Moje sbírka ({0})", n) : _t("Moje sbírka")); }
 
 $('keep').onclick = async () => {
   const s = tl.state;
@@ -1292,7 +1292,7 @@ function renderSamples() {
   }
   layoutBench(items);
 }
-$('samplesBtn').onclick = () => { playing = false; renderSamples(); $('shelf').hidden = false; refresh(); };
+void renderSamples; // vzorová sbírka už v liště není; kód zůstává pro případné vrácení
 
 /** Strom ve sbírce – z prohlížeče (local) nebo z účtu (cloud). */
 interface ShelfEntry { key: string; name: string; thumb: string | null; species: string; seed: number; rules: number; day: number; actions: Action[]; height: number; cloud?: CloudTree }
@@ -1321,7 +1321,7 @@ async function renderShelf() {
   } else entries = loadShelf().map((k) => ({ key: k.id, name: k.name, thumb: k.thumb, species: k.species ?? 'pine', seed: k.seed, rules: k.rules ?? 1, day: k.day, actions: k.actions, height: k.height }));
   if (token !== shelfToken) return;
   $('shelfEmpty').hidden = entries.length > 0;
-  $('shelfEmpty').textContent = user ? _t("Ve vašem účtu zatím nejsou žádné stromy. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.") : _t("Sbírka je zatím prázdná. Tlačítkem „Přidat do sbírky“ uložíte strom ve stavu, v jakém právě je.");
+  $('shelfEmpty').textContent = user ? _t("Ve vašem účtu zatím nejsou žádné stromy. Tlačítkem „Uložit strom“ uložíte strom ve stavu, v jakém právě je.") : _t("Sbírka je zatím prázdná. Tlačítkem „Uložit strom“ uložíte strom ve stavu, v jakém právě je.");
   const n = entries.length;
   $('shelfCount').textContent = n ? `${n} ${n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů")}${user ? _t(" v účtu") : _t(" v prohlížeči")}` : '';
   const items: BenchItem[] = [];
@@ -1619,10 +1619,15 @@ for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
       setTimeout(() => { land.hidden = true; }, 360);
     };
     $('landPlay').onclick = go;
+    // přihlášení rovnou z úvodní stránky (jen na webu s účty, a když hráč ještě přihlášený není)
+    const lg = $<HTMLButtonElement>('landLogin');
+    lg.hidden = !online || !!online.user();
+    online?.onAuth((u) => { lg.hidden = !!u; });
+    lg.onclick = () => { go(); if (!online?.user()) onlineUi.openAuth('in'); };
     // dokud je úvodní stránka otevřená, klávesy hry (mezerník = čas, 1–4 = nástroje) nefungují; Enter / mezerník = Hrát
     window.addEventListener('keydown', (e) => {
       if (land.hidden || e.key === 'Tab') return;
-      if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement && e.target.classList.contains('langBtn'))) { e.preventDefault(); go(); }
+      if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement && (e.target.classList.contains('langBtn') || e.target.id === 'landLogin'))) { e.preventDefault(); go(); }
       e.stopImmediatePropagation();
     }, true);
     $('landPlay').focus();
@@ -2055,9 +2060,18 @@ $('wind').onclick = () => { windOn = !windOn; syncWind(); };
 syncWind();
 $('moreBtn').onclick = () => document.body.classList.toggle('more');
 // nové semínko: výběr druhu
+/** Nádoby nabízené pro výsev: kelímek (výchozí), pěstební nádoby, volná půda a několik bonsajových misek. */
+const START_POTS = (): { id: string; name: string }[] => [
+  ...POTS.filter((p) => p.type === 'training').map((p) => ({ id: p.id, name: p.name })),
+  ...POTS.filter((p) => p.type === 'ground').map((p) => ({ id: p.id, name: p.name })),
+  ...[1, 2.5, 6].map((l) => potOf('oval', l)).filter((p) => !!p).map((p) => ({ id: p!.id, name: _tf("Bonsajová miska: {0}", p!.name) })),
+];
 function renderChooser() {
   const list = $('speciesList');
   list.innerHTML = '';
+  const potSel = $<HTMLSelectElement>('startPot');
+  if (!potSel.options.length) for (const p of START_POTS()) potSel.add(new Option(p.name, p.id));
+  if (!potSel.value) potSel.value = START_POT;
   for (const id of SPECIES_ORDER) {
     const sp = SPECIES[id];
     const card = document.createElement('div');
@@ -2074,6 +2088,8 @@ function renderChooser() {
       if (!fresh && Date.now() - armed > 10000) { armed = Date.now(); btn.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
       tl = new Timeline(Math.floor(Math.random() * 1e9), [], RULES_LATEST, id);
+      // jiná nádoba než sadbovací kelímek: volba při výsevu nic nestojí (zásah hned první den)
+      if (potSel.value && potSel.value !== START_POT) { const pot = potById(potSel.value); tl.act({ type: 'repot', pot: pot.type, potId: pot.id, prune: 0, label: _tf("Zaseto: {0}", pot.name) }); }
       $<HTMLSelectElement>('rules').value = String(tl.rules);
       view.recenter();
       buildTrack(); persist(); refresh();
@@ -2084,6 +2100,7 @@ function renderChooser() {
   }
 }
 $('reset').onclick = () => { playing = false; renderChooser(); $('chooser').hidden = false; refresh(); };
+$('shelfNew').onclick = () => { $('shelf').hidden = true; $('reset').click(); };
 $('chooserClose').onclick = () => { $('chooser').hidden = true; };
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
