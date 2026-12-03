@@ -955,6 +955,32 @@ test('v20: modřín jde ohnout víc než ve v19 a starý tvoří kratší výhon
   assert.ok(o20 < o19 * 0.97, `starý modřín má kratší výhony (${o20.toFixed(2)} proti ${o19.toFixed(2)} cm)`);
 });
 
+test('v21: modřín seříznutý na holý kmen obrazí víc kratšími výhony i níž (ve v20 dva dlouhé u řezu)', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(11 * Y + 48); tl.act({ type: 'repot', pot: 'training', potId: 't10', prune: 0.3 });
+    tl.seek(11 * Y + 50);
+    const s = tl.state, fr = computeFrames(s);
+    const tr: typeof s.shoots = []; let cur: (typeof s.shoots)[number] | undefined = s.shoots[0];
+    while (cur) { tr.push(cur); const id: number = cur.id; cur = s.shoots.find((x) => x.parent === id && x.isMain && !x.dead && x.attachT > 0.98); }
+    const seg = tr.find((q) => fr.tip[fr.index.get(q.id)! * 3 + 1] > 16)!;
+    const y0 = fr.base[fr.index.get(seg.id)! * 3 + 1], y1 = fr.tip[fr.index.get(seg.id)! * 3 + 1];
+    tl.act({ type: 'cut', shoot: seg.id, t: Math.max(0.1, (16 - y0) / (y1 - y0)) });
+    const ids = new Set(tr.map((q) => q.id));
+    tl.act({ type: 'cutMany', cuts: tl.state.shoots.filter((q) => !q.dead && !ids.has(q.id) && ids.has(q.parent)).map((q) => ({ shoot: q.id, t: 0 })) });
+    tl.seek(12 * Y + 208);
+    const st = tl.state, yr = Math.floor(st.day / Y), f2 = computeFrames(st);
+    const neu = st.shoots.filter((q) => !q.dead && q.bornYear === yr);
+    return { n: neu.length, max: Math.max(0, ...neu.map((q) => q.len)), low: neu.filter((q) => f2.base[f2.index.get(q.id)! * 3 + 1] < 12).length, stage: st.stage };
+  };
+  const a = run(20), b = run(21);
+  assert.equal(b.stage, 'growing');
+  assert.ok(b.max < a.max * 0.75, `nejdelší výhon je kratší (${b.max.toFixed(0)} proti ${a.max.toFixed(0)} cm)`);
+  assert.ok(b.n > a.n, `výhonů je víc (${b.n} proti ${a.n})`);
+  assert.ok(b.low > a.low, `dole na kmeni vyrůstá víc výhonů (${b.low} proti ${a.low})`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
