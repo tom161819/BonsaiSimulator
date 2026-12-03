@@ -3,7 +3,7 @@
 import type { Action, Shoot, State, Vec3 } from './types';
 import { P, RULES_LATEST, defaultPotId, potById } from './params';
 import { updateDeath } from './growth';
-import { MOSS_FULL_DAYS, bendLimit, breakRisk, clamp, heldArc, doyOf, ownFoliage, norm, potCapFor, spreadNebari, repotStress, rnd, rotate, tilt as tiltDir, yearOf } from './util';
+import { MOSS_FULL_DAYS, bendLimit, breakRisk, clamp, heldArc, doyOf, ownFoliage, norm, potCapFor, spreadNebari, repotStress, rnd, rotate, tilt as tiltDir, yearOf , wireBiting } from './util';
 import { speciesOf } from './species';
 
 function removeSubtrees(s: State, roots: Set<number>) {
@@ -451,5 +451,5 @@ export function applyAction(s: State, a: Action) {
   else if (a.type === 'leaf') defoliate(s, a.shoots, a.keep);
   else if (a.type === 'cleanDead') removeSubtrees(s, deadwood(s));
   else if (a.type === 'rules') { if (a.rules > s.rules && a.rules <= RULES_LATEST) s.rules = a.rules; } // strom od tohoto dne roste podle novějších pravidel
-  else if (a.type === 'unwireAll') for (const id of s.shoots.filter((x) => x.wire && (a.only !== 'biting' || x.scar)).map((x) => x.id)) unwire(s, id);
+  else if (a.type === 'unwireAll') for (const id of s.shoots.filter((x) => x.wire && (a.only !== 'biting' || wireBiting(s, x))).map((x) => x.id)) unwire(s, id);
 }

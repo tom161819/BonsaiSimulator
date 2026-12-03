@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { PotType, Shoot, State } from '../sim/types';
 import { GLAZES, P, WEEDS, potById } from '../sim/params';
 import weedsJson from '../weeds.json';
-import { mossCover } from '../sim/util';
+import { mossCover , wireBiting } from '../sim/util';
 import { LeafShape, speciesOf } from '../sim/species';
 import leafAtlasJson from '../leafAtlas.json';
 import type { Vec3 } from '../sim/types';
@@ -1515,7 +1515,7 @@ export class TreeView {
         const sh = s.shoots[i];
         if (!sh.wire) continue;
         // červená = drát zarůstá, oranžová = tvar už drží nad 90 % (lze sundat), zelená = nový drát
-        const c = sh.scar ? [1, 0.16, 0.1] : sh.wire.set >= 0.9 ? [1, 0.55, 0.05] : [0.2, 0.85, 0.3];
+        const c = wireBiting(s, sh) ? [1, 0.16, 0.1] : sh.wire.set >= 0.9 ? [1, 0.55, 0.05] : [0.2, 0.85, 0.3];
         const seg = Math.max(sh.arc ? 12 : 4, Math.min(24, Math.round(sh.len / 1.5)));
         let p = [fr.base[i * 3], fr.base[i * 3 + 1], fr.base[i * 3 + 2]];
         dots.push(...p); dotCol.push(...c);
@@ -2045,7 +2045,7 @@ export class TreeView {
         // průměru větve). Čerstvá měď je světlá a lesklá, s tím, jak dřevo tvar přebírá, tmavne (patina);
         // úplně tmavý drát už zarůstá do kůry a je v ní zčásti utopený.
         const wr = wireGauge(radiusOf(ws)) / 20; // poloměr drátu v cm
-        const set = wire.set, bite = ws.scar;
+        const set = wire.set, bite = wireBiting(s, ws);
         const k1 = Math.min(1, set / 0.9), k2 = bite ? 1 : Math.max(0, (set - 0.9) / 0.1) * 0.5;
         const mixc = (a: number, b: number, c: number) => (a + (b - a) * k1) * (1 - k2) + c * k2;
         const col = [mixc(0.95, 0.42, 0.13), mixc(0.56, 0.25, 0.09), mixc(0.34, 0.15, 0.07)]; // světlá měď → hnědá patina → skoro černá

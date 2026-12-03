@@ -440,3 +440,7 @@ nebo dosažení meze pohyb zastaví.
 rok (nebo před rašením), dřív o pupeny přišel: pahýl rok čekal na další zakládání pupenů a krátký pahýl letorostu
 uschl. Teď nejvyšší dva uzly pod řezem dostanou pupen hned a převezmou 60 % síly odříznutých pupenů (aspoň 1,5 cm).
 
+**Pravidla v25 – zarůstající drát.** „Zarůstá“ se dřív řídilo trvalou jizvou výhonu, takže nový drát na větvi
+s jizvou z dřívějška se hned počítal jako zarůstající a hromadné sundání ho strhlo dřív, než tvar ztuhl. Teď se
+posuzuje jen to, o kolik větev zesílila pod drátem, který na ní je. Jizva na kůře zůstává.
+

@@ -10,7 +10,7 @@ import { initOnline } from './onlineUi';
 import { BACKDROPS, TABLES, loadSettings, saveSettings } from './scenery';
 import type { Quality } from './scenery';
 import { dateOf } from './sim/climate';
-import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf } from './sim/util';
+import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf , wireBiting } from './sim/util';
 import type { Action, ActionInput, PotType, Shoot, State, Vec3 } from './sim/types';
 import { bendShoot, deadwood, splitShoot, wholeBranch , twistLimit, twistRisk, twistShoot, twistStrain } from './sim/actions';
 import { computeLeafLight } from './sim/light';
@@ -197,7 +197,7 @@ function describeWire(p: Pick): Described | null {
     return {
       title: _t("Sundat drát"), pick,
       detail: _tf("Tvar zatím drží z {0} %{1}. Tažením můžete větev doohnout{2}{3}; Ctrl + klik položí bod ohybu.", hold, hold < 100 ? _t(" – zbytek ohybu se vrátí") : '', fromPivot, pl ? _tf(" (ohne se {0} před rukou)", cm(pl.zone)) : ''),
-      danger: sh.scar ? _t("Drát už zarostl do kůry a nechá jizvu.") : '',
+      danger: wireBiting(s, sh) ? _t("Drát už zarostl do kůry a nechá jizvu.") : '',
       action: { type: 'unwire', shoot: sh.id, label: _tf("Sundán drát (tvar držel z {0} %)", hold) },
     };
   }
@@ -441,7 +441,7 @@ function refresh() {
   const fill = rootFill(s);
   const pst = potStatus(s);
   const wires = s.shoots.filter((x) => x.wire);
-  const biting = wires.filter((x) => x.scar).length;
+  const biting = wires.filter((x) => wireBiting(s, x)).length;
   const ready = wires.filter((x) => x.wire!.set >= 1).length;
   let hint = ph.hint;
   if (s.stage === 'growing') {
@@ -554,7 +554,7 @@ function refresh() {
   { const pb = $<HTMLButtonElement>('pinchAll'); pb.hidden = speciesOf(s).kind !== 'leafy'; if (!pb.hidden) pb.disabled = !pinchList(s).length; }
   $<HTMLButtonElement>('unwireAll').disabled = !s.shoots.some((x) => x.wire);
   {
-    const nb = s.shoots.filter((x) => x.wire && x.scar).length;
+    const nb = s.shoots.filter((x) => wireBiting(s, x)).length;
     const bb = $<HTMLButtonElement>('unwireBiting');
     bb.disabled = nb === 0;
     bb.textContent = nb ? _tf("Sundat zarůstající dráty ({0})", nb) : _t("Sundat zarůstající dráty");
@@ -1098,7 +1098,7 @@ for (const el of [$('tool-wire'), $('sWires'), $('sWires').previousElementSiblin
   el.addEventListener('blur', () => view.showWires(false));
 }
 $('unwireBiting').onclick = () => {
-  const cnt = tl.state.shoots.filter((x) => x.wire && x.scar).length;
+  const cnt = tl.state.shoots.filter((x) => wireBiting(tl.state, x)).length;
   if (!cnt) return;
   tl.act({ type: 'unwireAll', only: 'biting', label: _tf("Sundány zarůstající dráty ({0})", cnt) });
   lastLogKey = '';

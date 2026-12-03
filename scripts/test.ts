@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { Timeline } from '../src/sim/timeline';
 import { splitShoot, wholeBranch } from '../src/sim/actions';
-import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
+import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, wireBiting, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
 import type { Action, State, Vec3 } from '../src/sim/types';
 import samples from '../src/samples.json';
 import { SPECIES_ORDER } from '../src/sim/species';
@@ -1068,6 +1068,29 @@ test('v24: letorost modřínu zkrácený na podzim na jaře vyraší ze dvou pup
   assert.ok(a.length >= 4, 'jsou letorosty k řezu');
   assert.ok(a.every((k) => k <= 0), `ve v23 další léto nic nevyrostlo nebo pahýl uschl (${a})`);
   assert.ok(b.every((k) => k >= 1) && b.filter((k) => k === 2).length >= b.length / 2, `ve v24 pahýly žijí a většina má dva výhony (${b})`);
+});
+
+test('v25: nový drát na větvi s jizvou z dřívějška se nepočítá jako zarůstající a hromadné sundání ho nechá', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(3 * Y + 20);
+    const br = tl.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && q.len > 8).sort((a, b) => b.len - a.len)[0];
+    const ax = norm(cross(br.dir, [0, 1, 0]));
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.3, z: 0.6 });
+    tl.seek(6 * Y + 20); // tři roky pod drátem: zaroste a nechá jizvu
+    const old = tl.state.shoots.find((q) => q.id === br.id)!;
+    assert.ok(old.scar && wireBiting(tl.state, old), 'starý drát zarostl');
+    tl.act({ type: 'unwire', shoot: br.id });
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.25, z: 0.6 }); // nový drát na větvi s jizvou
+    const fresh = tl.state.shoots.find((q) => q.id === br.id)!;
+    const biting = wireBiting(tl.state, fresh);
+    tl.act({ type: 'unwireAll', only: 'biting' });
+    return { biting, kept: !!tl.state.shoots.find((q) => q.id === br.id)!.wire, scar: fresh.scar };
+  };
+  const a = run(24), b = run(25);
+  assert.ok(a.biting && !a.kept, 've v24 se nový drát hned počítal jako zarůstající a hromadné sundání ho strhlo');
+  assert.ok(!b.biting && b.kept && b.scar, 've v25 nový drát nezarůstá, zůstane na větvi a jizva na kůře zůstává');
 });
 
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
