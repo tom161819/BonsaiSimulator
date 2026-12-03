@@ -70,6 +70,8 @@ export interface Shoot {
   stimulus: number; // podnět k tvorbě zpětných pupenů po řezu
   /** v23: kolik stupňů prověšení (+) nebo napřimování (−) výhonu letos ještě zbývá a kolik připadá na den */
   sagLeft?: number; sagStep?: number;
+  /** natočení kolem vlastní osy drátem (rad, se znaménkem) – sčítá se, nad mez dřevo praskne */
+  twist?: number;
   light: number; // 0..1 oslunění
   leafLight?: number; // v10: světlo u listů výhonu (jemná mřížka, započítává i listy ve stejném shluku)
   shadedYear?: number; // v10: rok, kdy výhon kvůli stínu shodil listy (nebo je vůbec nevyrašil)
@@ -151,7 +153,8 @@ export type Action =
   | { day: number; type: 'weed'; id?: number; label?: string }
   | { day: number; type: 'leaf'; shoots: number[]; keep: number; label?: string }
   | { day: number; type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string }
-  | { day: number; type: 'rules'; rules: number; label?: string };
+  | { day: number; type: 'rules'; rules: number; label?: string }
+  | { day: number; type: 'twist'; shoot: number; at?: number; angle: number; label?: string };
 
 export type ActionInput =
   | { type: 'cut'; shoot: number; t: number; label?: string }
@@ -165,4 +168,5 @@ export type ActionInput =
   | { type: 'weed'; id?: number; label?: string }
   | { type: 'leaf'; shoots: number[]; keep: number; label?: string }
   | { type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string }
-  | { type: 'rules'; rules: number; label?: string };
+  | { type: 'rules'; rules: number; label?: string }
+  | { type: 'twist'; shoot: number; at?: number; angle: number; label?: string };

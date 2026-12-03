@@ -37,6 +37,7 @@ const TOOLS: Record<HintTool, { name: string; key: string; rows: Row[] }> = {
       { parts: ['L', 'drag'], mods: '', label: _t("Ohnout větev"), sub: _t("držené místo jde za myší") },
       { parts: ['ctrl', '+', 'L'], mods: 'ctrl', label: _t("Bod ohybu"), sub: _t("odsud se ohne další tah") },
       { parts: ['shift', '+', 'L', 'drag'], mods: 'shift', label: _t("Od sebe / k sobě"), sub: _t("posun do hloubky") },
+      { parts: ['ctrl', '+', 'L', 'drag'], mods: 'ctrl', label: _t("Natočit kolem osy"), sub: _t("Ctrl při tažení, myší do stran") },
       { parts: ['L'], mods: '', label: _t("Sundat drát"), sub: _t("klik na nadrátovaný výhon") },
     ],
   },

@@ -3,7 +3,7 @@
 import type { Action, Shoot, State, Vec3 } from './types';
 import { P, RULES_LATEST, defaultPotId, potById } from './params';
 import { updateDeath } from './growth';
-import { MOSS_FULL_DAYS, breakRisk, clamp, heldArc, doyOf, ownFoliage, norm, potCapFor, spreadNebari, repotStress, rnd, rotate, tilt as tiltDir, yearOf } from './util';
+import { MOSS_FULL_DAYS, bendLimit, breakRisk, clamp, heldArc, doyOf, ownFoliage, norm, potCapFor, spreadNebari, repotStress, rnd, rotate, tilt as tiltDir, yearOf } from './util';
 import { speciesOf } from './species';
 
 function removeSubtrees(s: State, roots: Set<number>) {
@@ -247,6 +247,38 @@ function wire(s: State, id: number, axis: Vec3, angle: number, z: number) {
   sh.wire = { day: s.day, axis, angle, z, set: sh.wire ? sh.wire.set * 0.5 : 0, area0: sh.wire ? sh.wire.area0 : sh.area };
 }
 
+/** Bezpečné natočení větve kolem její osy (rad): jako ostrý ohyb – tenké dřevo snese víc. */
+export const twistLimit = (s: State, sh: Shoot) => bendLimit(s, sh, 0);
+/** Riziko prasknutí při natočení o `angle` navíc k tomu, co už větev má: od meze roste, při dvojnásobku je jisté. */
+export function twistRisk(s: State, sh: Shoot, angle: number): number {
+  const safe = twistLimit(s, sh);
+  return clamp((Math.abs((sh.twist ?? 0) + angle) - safe) / safe, 0, 1);
+}
+/** Natočení větve kolem její osy bez ohybu: výhon od svého začátku i se vším, co na něm roste. */
+export function twistShoot(s: State, id: number, angle: number) {
+  const sh = s.shoots.find((x) => x.id === id);
+  if (!sh || sh.dead || sh.elong) return;
+  rotateSubtree(s, id, sh.dir, angle);
+  sh.twist = (sh.twist ?? 0) + angle;
+}
+function twist(s: State, id: number, angle: number) {
+  const sh = s.shoots.find((x) => x.id === id);
+  if (!sh || sh.dead || sh.elong) return;
+  if (rnd(s.seed, id, s.day + 3) < twistRisk(s, sh, angle)) {
+    twistShoot(s, id, angle * 0.5);
+    const year = yearOf(s.day);
+    const dead = new Set<number>();
+    for (const x of s.shoots) {
+      if (x.id !== id && !dead.has(x.parent)) continue;
+      dead.add(x.id);
+      x.dead = true; x.deadYear = year; x.elong = false; x.needleLive = 0; x.buds = []; x.wire = null;
+    }
+    updateDeath(s);
+    return;
+  }
+  twistShoot(s, id, angle);
+}
+
 /** Sundání drátu: co dřevo ještě nedrží, to se vrátí zpět. */
 function unwire(s: State, id: number) {
   const sh = s.shoots.find((x) => x.id === id);
@@ -385,6 +417,7 @@ export function applyAction(s: State, a: Action) {
     if (a.to) splitShoot(s, id, a.to, true);
     wire(s, id, a.axis, a.angle, a.z ?? 0);
   }
+  else if (a.type === 'twist') twist(s, (a.at ? splitShoot(s, a.shoot, a.at, false)?.id : undefined) ?? a.shoot, a.angle);
   else if (a.type === 'unwire') unwire(s, a.shoot);
   else if (a.type === 'cutMany') for (const c of a.cuts) cut(s, c.shoot, c.t);
   else if (a.type === 'moss') s.mossAge = 0;

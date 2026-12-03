@@ -12,7 +12,7 @@ import type { Quality } from './scenery';
 import { dateOf } from './sim/climate';
 import { YEAR, bendLimit, bendStress, breakRisk, computeFrames, heldArc, mossCover, potStatus, shootPoint, weedLoad, doyOf, potCapFor, radiusOf, repotSeason, repotStress, rootFill, stats, yearOf } from './sim/util';
 import type { Action, ActionInput, PotType, Shoot, State, Vec3 } from './sim/types';
-import { bendShoot, deadwood, splitShoot, wholeBranch } from './sim/actions';
+import { bendShoot, deadwood, splitShoot, wholeBranch , twistLimit, twistRisk, twistShoot } from './sim/actions';
 import { computeLeafLight } from './sim/light';
 import { createKeyHints } from './keyhints';
 import { SPECIES, SPECIES_ORDER, speciesOf } from './sim/species';
@@ -710,7 +710,7 @@ function solveBend(pl: BendPlan, T: Vec3): { axis: Vec3; angle: number } {
   const cap = pl.held + pl.safe * (pl.base.rules >= 6 ? 2 : 1.5); // dál už je prasknutí jisté
   return { axis: [ax[0] / al, ax[1] / al, ax[2] / al], angle: Math.min(pl.gain * Math.acos(Math.max(-1, Math.min(1, c))), cap) };
 }
-let bend: (BendPlan & { axis: Vec3; angle: number; depth: number; cx: number; cy: number }) | null = null;
+let bend: (BendPlan & { axis: Vec3; angle: number; depth: number; cx: number; cy: number; twist: number }) | null = null;
 function syncArc() {
   const z = arcZ();
   $('wArcV').textContent = z >= 1 ? _t("od kloubu až k ruce") : _tf("{0} % délky před rukou", Math.round(z * 100));
@@ -746,7 +746,7 @@ canvas.addEventListener('pointerdown', (e) => {
         if (alt) pl = alt;
       }
     }
-    if (pl) bend = { ...pl, axis: [0, 1, 0], angle: 0, depth: 0, cx: e.offsetX, cy: e.offsetY };
+    if (pl) bend = { ...pl, axis: [0, 1, 0], angle: 0, depth: 0, cx: e.offsetX, cy: e.offsetY, twist: 0 };
   }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -778,29 +778,41 @@ canvas.addEventListener('pointermove', (e) => {
     }
     if (bend) {
       // Shift: svislý pohyb myši posouvá držené místo od sebe / k sobě; jinak jde přesně za kurzorem
-      if (e.shiftKey) bend.depth -= dy * view.cmPerPx(bend.G);
+      // Ctrl: pohyb myši do stran natáčí větev kolem její osy, ohyb zůstává, jak byl
+      const twisting = e.ctrlKey || e.metaKey;
+      if (twisting) bend.twist = Math.max(-Math.PI, Math.min(Math.PI, bend.twist + dx * 0.012));
+      else if (e.shiftKey) bend.depth -= dy * view.cmPerPx(bend.G);
       else { bend.cx = e.offsetX; bend.cy = e.offsetY; }
       const T = view.dragPoint(bend.G, bend.cx, bend.cy, bend.depth);
       if (T) {
-        const sol = solveBend(bend, T);
-        bend.axis = sol.axis; bend.angle = sol.angle;
+        if (!twisting) { const sol = solveBend(bend, T); bend.axis = sol.axis; bend.angle = sol.angle; }
         const tgt = bend.base.shoots.find((x) => x.id === bend!.tid)!;
         const risk = breakRisk(bend.base, tgt, bend.angle, bend.z, bend.axis);
         const extra = bendStress(bend.base, tgt, bend.axis, bend.angle, bend.z);
         const more = Math.abs(extra - bend.angle) > 0.02 ? _tf(", z toho nově {0}°", deg(extra)) : '';
         const tmp = structuredClone(bend.base);
         bendShoot(tmp, bend.tid, bend.axis, bend.angle, bend.z);
+        const tw = Math.abs(bend.twist) > 0.01 ? bend.twist : 0;
+        const twRisk = tw ? twistRisk(bend.base, tgt, tw) : 0;
+        if (tw) twistShoot(tmp, bend.tid, tw);
         // živý náhled: strom se překreslí ohnutý, takže větev jde opravdu pod kurzorem (u obřích stromů jen kostra)
         view.holdCamera = true;
         if (tmp.shoots.length <= 5000) view.setState(tmp);
-        view.previewState(tmp, bend.tid, risk > 0);
+        view.previewState(tmp, bend.tid, risk > 0 || twRisk > 0);
         const radius = bend.angle > 0.01 ? _tf(" · poloměr {0}", cm(bend.zone / bend.angle)) : '';
         const dep = Math.abs(bend.depth) > 0.3 ? ` · ${bend.depth > 0 ? _t("od sebe") : _t("k sobě")} ${cm(Math.abs(bend.depth))}` : '';
         tip.hidden = false;
-        tip.className = risk > 0 ? 'danger' : '';
+        tip.className = risk > 0 || twRisk > 0 ? 'danger' : '';
         tip.textContent = risk > 0
           ? _tf("Ohyb {0}°{1}{2}{3} · riziko prasknutí {4} % (bezpečně do {5}°)", deg(bend.angle), more, radius, dep, Math.round(risk * 100), deg(bend.safe))
           : _tf("Ohyb {0}°{1}{2}{3} · bezpečně do {4}°{5}", deg(bend.angle), more, radius, dep, deg(bend.safe), more ? _t(" navíc") : '');
+        if (tw || twisting) {
+          const lim = twistLimit(bend.base, tgt), had = tgt.twist ?? 0;
+          const tt = twRisk > 0
+            ? _tf("Natočení kolem osy {0}° · riziko prasknutí {1} % (bezpečně do {2}°)", deg(Math.abs(tw)), Math.round(twRisk * 100), deg(Math.max(0, lim - Math.abs(had))))
+            : _tf("Natočení kolem osy {0}° · bezpečně do {1}°", deg(Math.abs(tw)), deg(Math.max(0, lim - Math.abs(had))));
+          tip.textContent = bend.angle > 0.03 ? `${tip.textContent} · ${tt}` : tt;
+        }
         // údaj stranou pod kurzorem, aby nezakrýval ohýbanou větev
         tip.style.left = `${Math.min(window.innerWidth - 270, e.clientX + 34)}px`;
         tip.style.top = `${Math.min(window.innerHeight - 60, e.clientY + 30)}px`;
@@ -874,13 +886,34 @@ const up = (e: PointerEvent) => {
     bend = null;
     view.holdCamera = false;
     setHover(null);
-    if (b.angle <= 0.03) refresh(); // nic se neohnulo – vrátit skutečný stav místo náhledu
+    const tw = Math.abs(b.twist) > 0.03 ? b.twist : 0;
+    if (b.angle <= 0.03 && !tw) refresh(); // nic se neohnulo – vrátit skutečný stav místo náhledu
+    if (b.angle <= 0.03 && tw) {
+      // jen natočení kolem osy, bez ohybu
+      const newId = tl.state.nextId;
+      tl.act({ type: 'twist', shoot: b.id, at: b.at || undefined, angle: tw });
+      setPivot(null);
+      const broke = tl.state.shoots.find((x) => x.id === (b.at ? newId : b.id))?.dead;
+      tl.actions[tl.actions.length - 1].label = broke ? _tf("Větev při natočení o {0}° praskla", deg(Math.abs(tw))) : _tf("Větev natočena kolem osy o {0}°", deg(Math.abs(tw)));
+      lastLogKey = '';
+      persist();
+      refresh();
+      if (broke) flash(_t("Větev praskla a odumře. Zásah můžete vrátit."));
+    }
     if (b.angle > 0.03) {
       const newId = tl.state.nextId; // rozdělený výhon dostane při zásahu právě tohle id
       tl.act({ type: 'wire', shoot: b.id, at: b.at || undefined, to: b.to || undefined, axis: b.axis, angle: b.angle, z: b.z });
       setPivot(null);
       const broke = tl.state.shoots.find((x) => x.id === (b.at ? newId : b.id))?.dead;
       tl.actions[tl.actions.length - 1].label = broke ? _tf("Větev při ohybu o {0}° praskla", deg(b.angle)) : _tf("Nadrátováno, ohyb o {0}° na {1}", deg(b.angle), cm(b.zone));
+      if (tw && !broke) {
+        // ohyb i natočení jedním tahem: natočení je další zásah na ohnutém úseku
+        const seg = b.at ? newId : b.id;
+        tl.act({ type: 'twist', shoot: seg, angle: tw });
+        const broke2 = tl.state.shoots.find((x) => x.id === seg)?.dead;
+        tl.actions[tl.actions.length - 1].label = broke2 ? _tf("Větev při natočení o {0}° praskla", deg(Math.abs(tw))) : _tf("Větev natočena kolem osy o {0}°", deg(Math.abs(tw)));
+        if (broke2) flash(_t("Větev praskla a odumře. Zásah můžete vrátit."));
+      }
       lastLogKey = '';
       persist();
       refresh();

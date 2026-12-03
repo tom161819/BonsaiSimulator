@@ -1021,6 +1021,25 @@ test('v23: větev se prověšuje postupně, ne jedním skokem; za rok dojde na s
   assert.ok(Math.abs(a.at - b.at) < 0.5, `za rok stejný sklon (${a.at.toFixed(1)}° a ${b.at.toFixed(1)}°)`);
 });
 
+test('natočení větve kolem osy: směr větve se nemění, co na ní roste, se otočí; přes mez praskne', () => {
+  const Y = YEAR;
+  const mk = () => { const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }], 22, 'larch'); tl.seek(4 * Y + 20); return tl; };
+  const probe = mk();
+  const ang = (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  // větev s větvičkou, která z ní odbočuje do strany (na pokračování v ose by natočení nebylo poznat)
+  const side = (q: State['shoots'][number]) => probe.state.shoots.find((k) => k.parent === q.id && !k.dead && ang(k.dir, q.dir) > 0.4);
+  const br = probe.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && !q.arc && side(q)).sort((a, b) => b.len - a.len)[0];
+  const kid = side(br)!;
+  const a = mk(); a.act({ type: 'twist', shoot: br.id, angle: 0.4 });
+  const br2 = a.state.shoots.find((q) => q.id === br.id)!, kid2 = a.state.shoots.find((q) => q.id === kid.id)!;
+  assert.ok(!br2.dead && ang(br2.dir, br.dir) < 1e-6, 'větev sama míří stejně');
+  assert.ok(ang(kid2.dir, kid.dir) > 0.05, 'větvička na ní se otočila');
+  assert.ok(Math.abs(ang(kid2.dir, br.dir) - ang(kid.dir, br.dir)) < 1e-6, 'a svírá s větví stejný úhel (čisté natočení)');
+  assert.ok(Math.abs((br2.twist ?? 0) - 0.4) < 1e-9);
+  const c = mk(); c.act({ type: 'twist', shoot: br.id, angle: 3.1 });
+  assert.equal(c.state.shoots.find((q) => q.id === br.id)!.dead, true, 'natočení o 178° větev zlomí');
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
