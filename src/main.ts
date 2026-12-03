@@ -2078,6 +2078,8 @@ const START_POTS = (): { id: string; name: string }[] => [
   ...POTS.filter((p) => p.type === 'ground').map((p) => ({ id: p.id, name: p.name })),
   ...[1, 2.5, 6].map((l) => potOf('oval', l)).filter((p) => !!p).map((p) => ({ id: p!.id, name: _tf("Bonsajová miska: {0}", p!.name) })),
 ];
+/** hráč už na dotaz „uložit rozpracovaný strom?“ odpověděl – tlačítko Zasadit se neptá podruhé */
+let replaceOk = false;
 function renderChooser() {
   const list = $('speciesList');
   list.innerHTML = '';
@@ -2095,7 +2097,7 @@ function renderChooser() {
     const btn = document.createElement('button');
     btn.className = 'primary'; btn.textContent = _t("Zasadit semínko"); btn.id = `plant-${id}`;
     let armed = 0;
-    const fresh = tl.state.stage === 'seed' && !tl.actions.length;
+    const fresh = replaceOk || (tl.state.stage === 'seed' && !tl.actions.length);
     btn.onclick = () => {
       if (!fresh && Date.now() - armed > 10000) { armed = Date.now(); btn.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
@@ -2111,8 +2113,27 @@ function renderChooser() {
     list.appendChild(card);
   }
 }
-$('reset').onclick = () => { playing = false; renderChooser(); $('chooser').hidden = false; refresh(); };
-$('shelfNew').onclick = () => { $('shelf').hidden = true; $('reset').click(); };
+/** Nový strom: je-li rozpracovaný strom (už vyklíčený), nejdřív se zeptat, jestli ho uložit do sbírky. */
+function openChooser() {
+  playing = false;
+  const show = () => { renderChooser(); $('chooser').hidden = false; refresh(); };
+  replaceOk = false;
+  if (tl.state.stage === 'seed') { show(); return; }
+  const dlg = $('askSave');
+  const done = (go: boolean) => { dlg.hidden = true; if (go) { replaceOk = true; show(); } };
+  $('askSaveYes').onclick = async () => {
+    const b = $<HTMLButtonElement>('askSaveYes'); b.disabled = true;
+    try { await ($('keep').onclick as unknown as () => Promise<void>)(); } finally { b.disabled = false; }
+    done(true);
+  };
+  $('askSaveNo').onclick = () => done(true);
+  $('askSaveCancel').onclick = () => done(false);
+  dlg.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+  dlg.hidden = false;
+  $('askSaveYes').focus();
+}
+$('reset').onclick = openChooser;
+$('shelfNew').onclick = () => { $('shelf').hidden = true; openChooser(); };
 $('chooserClose').onclick = () => { $('chooser').hidden = true; };
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
