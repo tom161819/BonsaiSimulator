@@ -80,6 +80,7 @@ function cut(s: State, id: number, t: number) {
     const gone = new Set<number>();
     for (const c of s.shoots) if (c.parent === id && c.attachT > t) gone.add(c.id);
     removeSubtrees(s, gone);
+    const lostBuds = sh.buds.filter((b) => b.t > t).reduce((a, b) => a + b.len, 0); // síla pupenů, které řez odstranil
     sh.buds = sh.buds.filter((b) => b.t <= t);
     const sp = speciesOf(s);
     // v22 (olistěné druhy): zaštípnutý rostoucí letorost už nedorůstá – končí u řezu; co mělo ještě vyrůst, se
@@ -111,6 +112,23 @@ function cut(s: State, id: number, t: number) {
           sh.buds.push({ id: s.nextId++, kind: 'pinch', t: (j === 0 ? 1 : 0.8) * scaleT, dir: j === 0 && nb === 1 ? endDir : side, len: len / nb, order: j === 0 ? sh.order : sh.order + 1, isMain: j === 0, flushDay: s.day + 18 + j * 3 });
         }
         s.pendingFlush = (s.pendingFlush ?? 0) + nb;
+      }
+      // v24: řez mimo dobu růstu (pupeny na příští jaro už jsou založené, nebo strom ještě neraší). Výhon přišel
+      // o své pupeny, ale pod řezem zůstaly uzly: nejvyšší dva z nich na jaře vyraší a převezmou část síly
+      // odříznutých pupenů – dřív pahýl čekal na další zakládání pupenů (ztracený rok) a krátký pahýl uschl
+      else if (s.rules >= 24 && !sh.buds.length && sh.kind === 'shoot' && (s.budSetYear === yearOf(s.day) || s.gdd < sp.flushGdd)) {
+        const nodes = Math.max(sh.needleCount, sh.dormant ?? 0, removed > 0 && sh.len * t >= sp.internode * 0.4 ? 1 : 0);
+        if (nodes > 0) {
+          const nb = Math.min(2, nodes);
+          const len = Math.min(sh.order === 0 ? sp.maxLeader : sp.maxLateral, Math.max(P.spurStubLen16, (lostBuds * P.winterCutShare24) / nb));
+          const endDir: Vec3 = sh.arc ? norm(rotate(sh.dir, sh.arc.axis, sh.arc.angle * Math.min(1, t / Math.max(sh.arc.z, 1e-3)))) : sh.dir;
+          for (let j = 0; j < nb; j++) {
+            const side = tiltDir(endDir, sp.branchAngle * (nb === 1 ? 0.25 : 0.7), j * Math.PI + id);
+            sh.buds.push({ id: s.nextId++, kind: 'pinch', t: (j === 0 ? 1 : 0.8) * t, dir: side, len: len * (j === 0 ? 1 : 0.85), order: j === 0 ? sh.order : sh.order + 1, isMain: j === 0 });
+          }
+          sh.needleCount = Math.max(sh.needleCount, 1);
+          sh.dormant = Math.max(0, (sh.dormant ?? 0) - nb);
+        }
       }
     } else {
       const bare = sh.kind === 'shoot' && !sh.split ? P.bareBase : 0;

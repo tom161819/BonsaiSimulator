@@ -1052,6 +1052,24 @@ test('natočení větve kolem osy: směr větve se nemění, co na ní roste, se
   assert.equal(c.state.shoots.find((q) => q.id === br.id)!.dead, true, 'natočení o 178° větev zlomí');
 });
 
+test('v24: letorost modřínu zkrácený na podzim na jaře vyraší ze dvou pupenů (ve v23 rok nic a krátký pahýl uschl)', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * Y + 285);
+    const s = tl.state, yr = Math.floor(s.day / Y);
+    const picks = s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order === 1 && q.buds.length > 0 && q.len > 6 && q.light > 0.5).slice(0, 6);
+    tl.act({ type: 'cutMany', cuts: picks.map((q) => ({ shoot: q.id, t: 0.15 })) });
+    tl.seek(5 * Y + 200);
+    const st = tl.state;
+    return picks.map((q) => { const sh = st.shoots.find((x) => x.id === q.id); return !sh || sh.dead ? -1 : st.shoots.filter((x) => x.parent === q.id && !x.dead).length; });
+  };
+  const a = run(23), b = run(24);
+  assert.ok(a.length >= 4, 'jsou letorosty k řezu');
+  assert.ok(a.every((k) => k <= 0), `ve v23 další léto nic nevyrostlo nebo pahýl uschl (${a})`);
+  assert.ok(b.every((k) => k >= 1) && b.filter((k) => k === 2).length >= b.length / 2, `ve v24 pahýly žijí a většina má dva výhony (${b})`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];

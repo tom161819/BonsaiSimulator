@@ -436,3 +436,7 @@ rozvětví.
 provedlo jedním skokem na podzim. Teď se ve stejný den jen naplánuje a rozloží do 200 denních kroků; nadrátování
 nebo dosažení meze pohyb zastaví.
 
+**Pravidla v24 – řez mimo dobu růstu.** Výhon listnáče nebo modřínu zkrácený poté, co si založil pupeny na příští
+rok (nebo před rašením), dřív o pupeny přišel: pahýl rok čekal na další zakládání pupenů a krátký pahýl letorostu
+uschl. Teď nejvyšší dva uzly pod řezem dostanou pupen hned a převezmou 60 % síly odříznutých pupenů (aspoň 1,5 cm).
+
