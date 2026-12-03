@@ -24,6 +24,8 @@ export interface Bud {
   isMain: boolean;
   /** druhý růst po zaštípnutí: den, kdy pupen vyraší ještě v téže sezóně */
   flushDay?: number;
+  /** v24: pupen založený po řezu mimo dobu růstu – den řezu; na stromě se objeví až v předjaří a postupně nalévá */
+  bornDay?: number;
 }
 
 /** Drát na výhonu: ohyb = otočení výhonu i s podstromem kolem jeho paty. */
@@ -68,6 +70,11 @@ export interface Shoot {
   split?: boolean; // vnější část výhonu rozděleného při drátování (nemá holou patu ani nový kloub)
   cutId?: number; // nextId v okamžiku řezu – výhony s vyšším id vyrostly až po něm
   stimulus: number; // podnět k tvorbě zpětných pupenů po řezu
+  /** v23: kolik stupňů prověšení (+) nebo napřimování (−) výhonu letos ještě zbývá a kolik připadá na den */
+  sagLeft?: number; sagStep?: number;
+  /** natočení kolem vlastní osy, které drží drát (rad, se znaménkem), a jak moc už ho drží dřevo (0..1).
+   *  Po sundání drátu se nezafixovaný podíl vrátí; dřevo namáhá jen nezafixovaný podíl. */
+  twist?: number; twistSet?: number;
   light: number; // 0..1 oslunění
   leafLight?: number; // v10: světlo u listů výhonu (jemná mřížka, započítává i listy ve stejném shluku)
   shadedYear?: number; // v10: rok, kdy výhon kvůli stínu shodil listy (nebo je vůbec nevyrašil)
@@ -97,6 +104,8 @@ export interface State {
   pendingFlush?: number;
   /** v14: uvolnění vrcholové dominance po zkrácení vrcholu (0..1); spotřebuje se při zakládání pupenů */
   release?: number;
+  /** v23: kolik dní ještě běží postupné prověšování a napřimování naplánované pro tento rok */
+  sagDays?: number;
   /** v18: zásoby – nedávná produkce olistění, ze které strom po silném řezu obráží; rok od roku se vyčerpávají */
   stored?: number;
   /** v19: na jak velkou korunu (produkci olistění) jsou kořeny stavěné, a zásoby 0..1 */
@@ -147,7 +156,8 @@ export type Action =
   | { day: number; type: 'weed'; id?: number; label?: string }
   | { day: number; type: 'leaf'; shoots: number[]; keep: number; label?: string }
   | { day: number; type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string }
-  | { day: number; type: 'rules'; rules: number; label?: string };
+  | { day: number; type: 'rules'; rules: number; label?: string }
+  | { day: number; type: 'twist'; shoot: number; at?: number; angle: number; label?: string };
 
 export type ActionInput =
   | { type: 'cut'; shoot: number; t: number; label?: string }
@@ -161,4 +171,5 @@ export type ActionInput =
   | { type: 'weed'; id?: number; label?: string }
   | { type: 'leaf'; shoots: number[]; keep: number; label?: string }
   | { type: 'cutMany'; cuts: { shoot: number; t: number }[]; label?: string }
-  | { type: 'rules'; rules: number; label?: string };
+  | { type: 'rules'; rules: number; label?: string }
+  | { type: 'twist'; shoot: number; at?: number; angle: number; label?: string };

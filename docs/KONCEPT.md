@@ -432,3 +432,24 @@ běžné zpětné. Strom seříznutý na pahýl tak obrazí víc kratšími výh
 dorostl na zkrácenou cílovou délku); délka, která měla ještě vyrůst, se počítá do druhého rašení, takže se výhon
 rozvětví.
 
+**Pravidla v23 – plynulý pohyb větví.** Roční prověšení větví pod tíhou a napřimování náhradního vrcholu se dřív
+provedlo jedním skokem na podzim. Teď se ve stejný den jen naplánuje a rozloží do 200 denních kroků; nadrátování
+nebo dosažení meze pohyb zastaví.
+
+**Pravidla v24 – řez mimo dobu růstu.** Výhon listnáče nebo modřínu zkrácený poté, co si založil pupeny na příští
+rok (nebo před rašením), dřív o pupeny přišel: pahýl rok čekal na další zakládání pupenů a krátký pahýl letorostu
+uschl. Teď nejvyšší dva uzly pod řezem dostanou pupen hned a převezmou 60 % síly odříznutých pupenů (aspoň 1,5 cm).
+
+**Pravidla v25 – zarůstající drát.** „Zarůstá“ se dřív řídilo trvalou jizvou výhonu, takže nový drát na větvi
+s jizvou z dřívějška se hned počítal jako zarůstající a hromadné sundání ho strhlo dřív, než tvar ztuhl. Teď se
+posuzuje jen to, o kolik větev zesílila pod drátem, který na ní je. Jizva na kůře zůstává.
+
+**Pravidla v26 – zkrácená větvička neusychá.** Výhon listnáče nebo modřínu zkrácený tak, že pod řezem nezbyl list
+ani pupen, dřív odumřel. Teď, má-li osvětlení nad 20 %, dostane u řezu náhradní pupen: v době růstu z něj vyraší
+druhé rašení, mimo ni výhon na jaře (v24). Ve stínu usychá jako dřív; bříza si ponechává riziko zasychání po řezu.
+
+**Pravidla v27 – vydrátovaný strom drží tvar.** Prověšení pod tíhou a napřimování vrcholu se počítalo pro každý úsek
+větve zvlášť a úhly se sčítaly; větev rozdělená drátováním na pět úseků se tak za rok naklonila pětkrát víc. Teď
+se osa větve pohne jen jednou a jen z poloviny. Dřevo se zafixovaným obloukem nebo natočením se samo nenapřimuje
+a prověšuje se jen ze 6 %.
+

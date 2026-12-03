@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { Timeline } from '../src/sim/timeline';
 import { splitShoot, wholeBranch } from '../src/sim/actions';
-import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
+import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, wireBiting, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
 import type { Action, State, Vec3 } from '../src/sim/types';
 import samples from '../src/samples.json';
 import { SPECIES_ORDER } from '../src/sim/species';
@@ -998,6 +998,150 @@ test('v22: zaštípnutý rostoucí letorost modřínu už nedorůstá a rozvětv
   assert.ok(Math.abs(a.len - a.before.target * 0.5) < 0.5, `ve v21 dorostl na polovinu cílové délky (${a.len.toFixed(1)} cm)`);
   assert.ok(Math.abs(b.len - b.before.len * 0.5) < 0.2 && !b.dead, `ve v22 zůstal u řezu (${b.len.toFixed(1)} cm z ${b.before.len.toFixed(1)})`);
   assert.ok(b.kids >= 2, `a rozvětvil se (${b.kids} výhony)`);
+});
+
+test('v23: větev se prověšuje postupně, ne jedním skokem; za rok dojde na stejný sklon jako ve v22', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'birch');
+    tl.seek(4 * Y + 10);
+    const q = tl.state.shoots.filter((x) => !x.dead && x.order === 1 && x.len > 8).sort((a, b) => b.len - a.len)[0];
+    let prev = NaN, jump = 0, at = NaN;
+    for (let d = 4 * Y + 250; d <= 5 * Y + 250; d += 5) {
+      tl.seek(d);
+      const a = Math.asin(tl.state.shoots.find((x) => x.id === q.id)!.dir[1]) * (180 / Math.PI);
+      if (!Number.isNaN(prev)) jump = Math.max(jump, Math.abs(a - prev));
+      prev = a; at = a;
+    }
+    return { jump, at };
+  };
+  const a = run(22), b = run(23);
+  assert.ok(a.jump > 3, `ve v22 se větev pohne skokem (${a.jump.toFixed(1)}° za 5 dní)`);
+  assert.ok(b.jump < 0.5, `ve v23 plynule (nejvíc ${b.jump.toFixed(2)}° za 5 dní)`);
+  assert.ok(Math.abs(a.at - b.at) < 0.5, `za rok stejný sklon (${a.at.toFixed(1)}° a ${b.at.toFixed(1)}°)`);
+});
+
+test('natočení větve kolem osy: směr větve se nemění, co na ní roste, se otočí; přes mez praskne', () => {
+  const Y = YEAR;
+  const mk = () => { const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }], 22, 'larch'); tl.seek(4 * Y + 20); return tl; };
+  const probe = mk();
+  const ang = (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  // větev s větvičkou, která z ní odbočuje do strany (na pokračování v ose by natočení nebylo poznat)
+  const side = (q: State['shoots'][number]) => probe.state.shoots.find((k) => k.parent === q.id && !k.dead && ang(k.dir, q.dir) > 0.4);
+  const br = probe.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && !q.arc && side(q)).sort((a, b) => b.len - a.len)[0];
+  const kid = side(br)!;
+  const a = mk(); a.act({ type: 'twist', shoot: br.id, angle: 0.4 });
+  const br2 = a.state.shoots.find((q) => q.id === br.id)!, kid2 = a.state.shoots.find((q) => q.id === kid.id)!;
+  assert.ok(!br2.dead && ang(br2.dir, br.dir) < 1e-6, 'větev sama míří stejně');
+  assert.ok(ang(kid2.dir, kid.dir) > 0.05, 'větvička na ní se otočila');
+  assert.ok(Math.abs(ang(kid2.dir, br.dir) - ang(kid.dir, br.dir)) < 1e-6, 'a svírá s větví stejný úhel (čisté natočení)');
+  assert.ok(Math.abs((br2.twist ?? 0) - 0.4) < 1e-9);
+  assert.ok(br2.wire, 'natočení drží drát');
+  // hned sundaný drát: větvička se vrátí, kde byla
+  const back = mk(); back.act({ type: 'twist', shoot: br.id, angle: 0.4 }); back.act({ type: 'unwire', shoot: br.id });
+  assert.ok(ang(back.state.shoots.find((q) => q.id === kid.id)!.dir, kid.dir) < 1e-6, 'bez zafixování se natočení po sundání drátu vrátí');
+  // po dvou sezónách pod drátem drží; mez se obnovila, takže jde natočit znovu o stejný úhel bez rizika
+  const held = mk(); held.act({ type: 'twist', shoot: br.id, angle: 0.4 }); held.seek(held.state.day + 2 * Y);
+  const hb = held.state.shoots.find((q) => q.id === br.id)!;
+  assert.ok((hb.twistSet ?? 0) > 0.6, `natočení se fixuje (${(hb.twistSet ?? 0).toFixed(2)})`);
+  const before = [...held.state.shoots.find((q) => q.id === kid.id)!.dir] as Vec3;
+  held.act({ type: 'unwire', shoot: br.id });
+  const after = held.state.shoots.find((q) => q.id === kid.id)!.dir;
+  assert.ok(ang(after, before) < 0.4 * (1 - (hb.twistSet ?? 0)) + 0.02, 'po sundání se vrátí jen nezafixovaný podíl');
+  const c = mk(); c.act({ type: 'twist', shoot: br.id, angle: 3.1 });
+  assert.equal(c.state.shoots.find((q) => q.id === br.id)!.dead, true, 'natočení o 178° větev zlomí');
+});
+
+test('v24: letorost modřínu zkrácený na podzim na jaře vyraší ze dvou pupenů (ve v23 rok nic a krátký pahýl uschl)', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * Y + 285);
+    const s = tl.state, yr = Math.floor(s.day / Y);
+    const picks = s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order === 1 && q.buds.length > 0 && q.len > 6 && q.light > 0.5).slice(0, 6);
+    tl.act({ type: 'cutMany', cuts: picks.map((q) => ({ shoot: q.id, t: 0.15 })) });
+    tl.seek(5 * Y + 200);
+    const st = tl.state;
+    return picks.map((q) => { const sh = st.shoots.find((x) => x.id === q.id); return !sh || sh.dead ? -1 : st.shoots.filter((x) => x.parent === q.id && !x.dead).length; });
+  };
+  const a = run(23), b = run(24);
+  assert.ok(a.length >= 4, 'jsou letorosty k řezu');
+  assert.ok(a.every((k) => k <= 0), `ve v23 další léto nic nevyrostlo nebo pahýl uschl (${a})`);
+  assert.ok(b.every((k) => k >= 1) && b.filter((k) => k === 2).length >= b.length / 2, `ve v24 pahýly žijí a většina má dva výhony (${b})`);
+});
+
+test('v25: nový drát na větvi s jizvou z dřívějška se nepočítá jako zarůstající a hromadné sundání ho nechá', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(3 * Y + 20);
+    const br = tl.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && q.len > 8).sort((a, b) => b.len - a.len)[0];
+    const ax = norm(cross(br.dir, [0, 1, 0]));
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.3, z: 0.6 });
+    tl.seek(6 * Y + 20); // tři roky pod drátem: zaroste a nechá jizvu
+    const old = tl.state.shoots.find((q) => q.id === br.id)!;
+    assert.ok(old.scar && wireBiting(tl.state, old), 'starý drát zarostl');
+    tl.act({ type: 'unwire', shoot: br.id });
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.25, z: 0.6 }); // nový drát na větvi s jizvou
+    const fresh = tl.state.shoots.find((q) => q.id === br.id)!;
+    const biting = wireBiting(tl.state, fresh);
+    tl.act({ type: 'unwireAll', only: 'biting' });
+    return { biting, kept: !!tl.state.shoots.find((q) => q.id === br.id)!.wire, scar: fresh.scar };
+  };
+  const a = run(24), b = run(25);
+  assert.ok(a.biting && !a.kept, 've v24 se nový drát hned počítal jako zarůstající a hromadné sundání ho strhlo');
+  assert.ok(!b.biting && b.kept && b.scar, 've v25 nový drát nezarůstá, zůstane na větvi a jizva na kůře zůstává');
+});
+
+test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a obrazí (ve v25 uschly)', () => {
+  const Y = YEAR;
+  const run = (rules: number, doy: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(5 * Y + doy);
+    const s = tl.state, yr = Math.floor(s.day / Y);
+    const hasKid = new Set(s.shoots.filter((q) => !q.dead).map((q) => q.parent));
+    // starší koncové větvičky na světle; řez těsně u báze, kde nezbyde krátký výhon ani pupen
+    const picks = s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear < yr && !hasKid.has(q.id) && q.light > 0.5 && q.len > 2 && Math.round(q.needleCount * 0.08) === 0 && !q.buds.some((b) => b.t <= 0.08)).slice(0, 8);
+    tl.act({ type: 'cutMany', cuts: picks.map((q) => ({ shoot: q.id, t: 0.08 })) });
+    tl.seek(6 * Y + 200);
+    const st = tl.state;
+    const alive = picks.filter((q) => { const sh = st.shoots.find((x) => x.id === q.id); return sh && !sh.dead; }).length;
+    const grew = picks.filter((q) => st.shoots.some((x) => x.parent === q.id && !x.dead)).length;
+    return { n: picks.length, alive, grew };
+  };
+  for (const doy of [120, 20]) {
+    const a = run(25, doy), b = run(26, doy);
+    assert.ok(a.n >= 4, 'jsou větvičky k řezu');
+    assert.equal(a.alive, 0, `den ${doy}: ve v25 všechny uschly`);
+    assert.equal(b.alive, b.n, `den ${doy}: ve v26 žádná neuschla (${b.alive}/${b.n})`);
+    assert.ok(b.grew >= b.n * 0.75, `den ${doy}: a většina do příštího léta obrazila (${b.grew}/${b.n})`);
+  }
+});
+
+test('v27: větev vydrátovaná na víc úseků se po zafixování a sundání drátu naklání mnohem méně než ve v26', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'birch');
+    tl.seek(3 * Y + 20);
+    const br = tl.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && q.len > 10).sort((a, b) => b.len - a.len)[0];
+    const ax = norm(cross(br.dir, [0, 1, 0]));
+    // tři ohyby za sebou: větev se rozdělí na úseky
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.2, z: 0.6, at: 0.6 });
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: -0.2, z: 0.6, at: 0.5 });
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.2, z: 0.6 });
+    tl.seek(5 * Y + 20);
+    tl.act({ type: 'unwireAll' });
+    const sub = new Set<number>([br.id]); for (const q of tl.state.shoots) if (sub.has(q.parent) && q.isMain && q.attachT > 0.98) sub.add(q.id);
+    const d0 = new Map(tl.state.shoots.filter((q) => sub.has(q.id)).map((q) => [q.id, [...q.dir] as Vec3]));
+    tl.seek(7 * Y + 20);
+    let max = 0;
+    for (const q of tl.state.shoots) { const a = d0.get(q.id); if (a && !q.dead) max = Math.max(max, Math.acos(Math.min(1, q.dir[0] * a[0] + q.dir[1] * a[1] + q.dir[2] * a[2])) * (180 / Math.PI)); }
+    return { max, segs: d0.size };
+  };
+  const a = run(26), b = run(27);
+  assert.ok(a.segs >= 3, 'větev je rozdělená na úseky');
+  assert.ok(a.max > 6, `ve v26 se konec větve za dva roky naklonil (${a.max.toFixed(1)}°)`);
+  assert.ok(b.max < a.max * 0.5, `ve v27 méně než z poloviny (${b.max.toFixed(1)}° proti ${a.max.toFixed(1)}°)`);
 });
 
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {

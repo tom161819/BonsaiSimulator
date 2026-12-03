@@ -347,7 +347,7 @@ function leafySinks(s: State, sp: Species, sh: Shoot, i: number, kids: number[][
     // pahýl ochotně obrážejícího druhu vyraší, i když na něj podle síly vrcholů skoro nic nezbude
     // v16: totéž platí pro větvičku zkrácenou na krátké výhony (modřín: svazečky), pokud má dost světla
     const stub = !cur && sh.tipCut && sp.epicormic >= 0.5 ? 1.5 * sp.epicormic
-      : s.rules >= 16 && !cur && sh.tipCut && sh.needleCount > 0 && sh.light > 0.3 ? P.spurStubLen16 : undefined;
+      : s.rules >= 16 && !cur && sh.tipCut && (sh.needleCount > 0 || s.rules >= 26) && sh.light > 0.3 ? P.spurStubLen16 : undefined; // v26: i holý pahýl
     sinks[i].push({ i, kind: apex ? 'apex' : 'pinch', w: sh.light * (apex ? 1 : P.weightPinch * (cur ? 1 : sp.epicormic)), v: 0, min: stub });
   }
   if (sh.stimulus > 0 && canBud && !tipFree && sh.light > 0.2) {
@@ -652,13 +652,16 @@ function dropDeadTwigs(s: State) {
 /** Prověšování: boční větve se každý rok o něco skloní pod vahou jehličí. Tenká větev s velkou zátěží
  *  klesá nejvíc, zesílená už drží; nadrátovaná větev drží tvar daný drátem. Jeden průchod od kořene:
  *  každý výhon nese složené otočení svých předků. */
-function sag(s: State) {
+function sag(s: State, mode: 0 | 1 | 2 = 0) {
+  // mode 0 = celý roční pohyb najednou (do v22); 1 = jen naplánovat (v23); 2 = denní krok naplánovaného pohybu
   const sagF = speciesOf(s).kind === 'leafy' ? speciesOf(s).sag : 1;
   const n = s.shoots.length;
   const idx = indexMap(s);
   const year = yearOf(s.day);
   // matice 3×3 po řádcích; null = beze změny
   const M: (number[] | null)[] = new Array(n).fill(null);
+  // v27: která osa (řetěz navazujících úseků jedné větve) se letos už hýbe – další úseky téže osy se nehýbou znovu
+  const moved = new Uint8Array(n);
   const mul = (m: number[] | null, v: Vec3): Vec3 => (m ? [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]] : v);
   for (let i = 0; i < n; i++) {
     const sh = s.shoots[i];
@@ -669,13 +672,32 @@ function sag(s: State) {
     const horiz = Math.sqrt(Math.max(0, 1 - d[1] * d[1]));
     // úhel > 0 sklání špičku dolů (prověšení), < 0 ji zvedá (napřimování náhradního vrcholu)
     let deg = 0;
-    if (!sh.dead && lateralAxis && year > sh.bornYear && !sh.wire && d[1] > P.sagFloor && sh.area > 0) {
+    if (mode === 2) {
+      // denní díl naplánovaného pohybu; drát nebo dosažená mez ho zastaví
+      const left = sh.sagLeft ?? 0;
+      if (left !== 0) {
+        if (sh.dead || sh.wire || (left > 0 ? d[1] <= P.sagFloor : d[1] >= P.heirUpDone)) sh.sagLeft = 0;
+        else { deg = Math.sign(left) * Math.min(Math.abs(left), Math.abs(sh.sagStep ?? left)); sh.sagLeft = Math.abs(left - deg) < 1e-6 ? 0 : left - deg; }
+      }
+    } else if (!sh.dead && lateralAxis && year > sh.bornYear && !sh.wire && d[1] > P.sagFloor && sh.area > 0) {
       deg = Math.min(P.sagMaxPerYear * sagF, (P.sagK * sagF * sh.fol * horiz) / sh.area);
     } else if (s.rules >= 3 && sh.heir && !sh.dead && !sh.wire && d[1] < P.heirUpDone) {
       // větev, která převzala vrchol, se tlakovým dřevem rok od roku zvedá ke svislici
       deg = -clamp(P.heirUpK / (1 + 6 * Math.sqrt(sh.area / Math.PI)), P.heirUpMin, P.heirUpMax);
     }
-    if (Math.abs(deg) > 0.02 && horiz > 0.05) {
+    if (s.rules >= 27 && mode !== 2) {
+      // Větev rozdělená drátováním na úseky se dřív prověsila (nebo napřímila) v každém úseku zvlášť a úhly se
+      // sčítaly – čím víc drátovaná, tím víc se za rok naklonila. Teď se osa pohne jen jednou, u prvního úseku.
+      const pi = sh.parent >= 0 ? idx.get(sh.parent) : undefined;
+      const cont = pi !== undefined && sh.isMain && sh.attachT > 0.98 && s.shoots[pi].order === sh.order;
+      if (cont && moved[pi!]) deg = 0;
+      // dřevo, které drží tvar daný drátem (zafixovaný oblouk nebo natočení), se samo nenapřimuje a prověšuje málo
+      deg *= P.sagAll27;
+      if (deg !== 0 && (sh.arc || sh.twist)) deg = deg < 0 ? 0 : (deg * P.sagShaped27) / P.sagAll27;
+      moved[i] = (cont && moved[pi!]) || Math.abs(deg) > 0.02 ? 1 : 0;
+    }
+    if (mode === 1) { sh.sagLeft = Math.abs(deg) > 0.02 ? deg : 0; sh.sagStep = deg / P.sagDays23; deg = 0; }
+    if (Math.abs(deg) > (mode === 2 ? 1e-6 : 0.02) && horiz > 0.05) {
       const a = (deg * Math.PI) / 180;
       const ax = norm([d[2], 0, -d[0]]); // osa vodorovná, kolmá na větev
       const c = Math.cos(a), si = Math.sin(a), t = 1 - c;
@@ -777,6 +799,7 @@ export function step(s: State) {
       // tvar fixují nové letokruhy: silnější dřevo potřebuje víc sezón; drát mezitím zarůstá
       const r = Math.sqrt(sh.area / Math.PI);
       sh.wire.set = Math.min(1, sh.wire.set + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r));
+      if (sh.twist) sh.twistSet = Math.min(1, (sh.twistSet ?? 0) + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r)); // natočení se fixuje stejně rychle
       if (sh.area > sh.wire.area0 * (leafy ? sp.wireBite : P.wireBite)) sh.scar = true;
     }
     if (sh.elong) {
@@ -817,9 +840,11 @@ export function step(s: State) {
     if (leafy) ageSpurs(s, sp);
     potDieback(s);
     updateDeath(s);
-    sag(s);
+    // v23: tíha větví a napřimování vrcholu nepůsobí jedním skokem, ale postupně během dalších měsíců
+    if (s.rules >= 23) { sag(s, 1); s.sagDays = P.sagDays23; } else sag(s);
     dropDeadTwigs(s);
   }
+  if (s.rules >= 23 && (s.sagDays ?? 0) > 0) { sag(s, 2); s.sagDays = (s.sagDays ?? 1) - 1; }
 }
 
 export { YEAR, UP, scale, clamp };

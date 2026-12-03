@@ -216,6 +216,15 @@ export function bendLimit(s: State, sh: Shoot, z = 0): number {
 export const MOSS_FULL_DAYS = 730;
 export const mossCover = (s: State) => (s.pot === 'ground' ? 0 : Math.min(1, Math.pow((s.mossAge ?? 0) / MOSS_FULL_DAYS, 1.6)));
 
+/** Zarůstá drát, který je na výhonu teď? Do v24 rozhodovala trvalá jizva výhonu – nový drát na větvi s jizvou
+ *  z dřívějška se tak hned počítal jako zarůstající. Od v25 se posuzuje, o kolik větev zesílila pod tímto drátem. */
+export function wireBiting(s: State, sh: Shoot): boolean {
+  if (!sh.wire) return false;
+  if (s.rules < 25) return sh.scar;
+  const sp = speciesOf(s);
+  return sh.area > sh.wire.area0 * (sp.kind === 'leafy' ? sp.wireBite : P.wireBite);
+}
+
 /** Oblouk, který dřevo už samo drží: bez drátu celý, pod drátem jen zdřevnatělý podíl (od výchozího tvaru). */
 export function heldArc(sh: Shoot): { axis: Vec3; angle: number; z: number } | null {
   const a = sh.arc;

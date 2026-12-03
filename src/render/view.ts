@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { PotType, Shoot, State } from '../sim/types';
 import { GLAZES, P, WEEDS, potById } from '../sim/params';
 import weedsJson from '../weeds.json';
-import { mossCover } from '../sim/util';
+import { mossCover , wireBiting } from '../sim/util';
 import { LeafShape, speciesOf } from '../sim/species';
 import leafAtlasJson from '../leafAtlas.json';
 import type { Vec3 } from '../sim/types';
@@ -67,7 +67,7 @@ const RAD = 6;
 const loadTex = (url: string) => new THREE.TextureLoader().loadAsync(url).catch(() => null);
 const BARK_STYLES: BarkStyle[] = ['pine', 'larch', 'maple', 'oak', 'birch', 'beech', 'hornbeam'];
 /** soubor fotografické kůry pro druh (modřín má kůru borovice) */
-const barkFile = (speciesId: string) => { const st = BARK_STYLES.find((x) => x === speciesId) ?? 'pine'; return st === 'larch' ? 'pine' : st; };
+const barkFile = (speciesId: string) => BARK_STYLES.find((x) => x === speciesId) ?? 'pine';
 /** šířka desky pracovního stolu v cm */
 const TABLE_W = 110;
 
@@ -171,6 +171,9 @@ function patchTexture(): THREE.DataTexture {
 
 /** Bříza bělokorá: bílá borka se objeví až na silnějším a starším dřevě – na kmeni zhruba od 1,5 cm průměru
  *  a 4 let, celá bílá kolem 5 cm a 11 let. Tenké větvičky zůstávají tmavě červenohnědé s čočinkami. */
+/** Modřín: mladý kmen a větve mají hladkou šedou kůru; hrubá, hluboce rozbrázděná borka se tvoří až na silném
+ *  a starém dřevě – zhruba od 1 cm průměru a 4 let, plná kolem 3 cm a 13 let; přechod je plynulý. */
+const larchRough = (age: number, sh: Shoot) => smooth((age - 4) / 9) * smooth((2 * radiusOf(sh) - 0.8) / 2.4);
 const birchWhite = (age: number, sh: Shoot) => smooth((age - 4) / 7) * smooth((2 * radiusOf(sh) - 1.5) / 3.5);
 
 /** Mladá větvička: jemné podélné rýhování, světlé čočinky a tmavší skvrnky. Šedá textura, kterou se
@@ -478,7 +481,11 @@ function woodColor(s: State, sh: Shoot, out: number[]) {
     // letorost zelený, pak barva větviček, s věkem kůra druhu (bříza bělá, buk šedne, dub tmavne)
     if (age === 0 && sh.elong) c = [0.5, 0.6, 0.3];
     else if (age <= 1) c = sp.twigColor;
-    else if (sp.id === 'birch') {
+    else if (sp.id === 'larch') {
+      // slámově žlutý letorost → hnědá větvička → hladká šedohnědá kůra mladého kmene; starou borku dodá textura
+      const k = smooth((age - 1) / 4), k2 = smooth((age - 4) / 8);
+      c = [0, 1, 2].map((q) => { const tw = sp.twigColor[q] + ([0.47, 0.38, 0.29][q] - sp.twigColor[q]) * k; return tw + ([0.5, 0.46, 0.4][q] - tw) * k2; });
+    } else if (sp.id === 'birch') {
       // tmavě červenohnědá větvička → měděně šedohnědá mladá kůra → bílá (jen silné a staré dřevo)
       const k = smooth((age - 1) / 6), wt = birchWhite(age, sh);
       c = [0, 1, 2].map((q) => { const brown = sp.twigColor[q] + ([0.5, 0.39, 0.33][q] - sp.twigColor[q]) * k; return brown + (sp.barkColor[q] - brown) * wt; });
@@ -1508,7 +1515,7 @@ export class TreeView {
         const sh = s.shoots[i];
         if (!sh.wire) continue;
         // červená = drát zarůstá, oranžová = tvar už drží nad 90 % (lze sundat), zelená = nový drát
-        const c = sh.scar ? [1, 0.16, 0.1] : sh.wire.set >= 0.9 ? [1, 0.55, 0.05] : [0.2, 0.85, 0.3];
+        const c = wireBiting(s, sh) ? [1, 0.16, 0.1] : sh.wire.set >= 0.9 ? [1, 0.55, 0.05] : [0.2, 0.85, 0.3];
         const seg = Math.max(sh.arc ? 12 : 4, Math.min(24, Math.round(sh.len / 1.5)));
         let p = [fr.base[i * 3], fr.base[i * 3 + 1], fr.base[i * 3 + 2]];
         dots.push(...p); dotCol.push(...c);
@@ -1537,6 +1544,17 @@ export class TreeView {
     const n = s.shoots.length;
     const year = yearOf(s.day), doy = doyOf(s.day);
     const { base, tip } = fr;
+    // Kreslená síla výhonu: nový výhon nesmí být silnější než dřevo, ze kterého roste (silný pupen na tenké
+    // větvičce by jinak dal výhon tlustší než větev pod ním). Barva a borka se dál řídí skutečným průřezem.
+    const RD = new Float32Array(n).fill(-1);
+    const rdOf = (i: number): number => {
+      if (RD[i] >= 0) return RD[i];
+      const sh = s.shoots[i], pi = sh.parent >= 0 ? fr.index.get(sh.parent) : undefined;
+      const own = Math.sqrt(sh.area / Math.PI);
+      return (RD[i] = pi === undefined ? own : Math.min(own, rdOf(pi) * (sh.attachT > 0.98 ? 1 : 0.92)));
+    };
+    for (let i = 0; i < n; i++) rdOf(i);
+    const radiusOf = (sh: Shoot) => { const i = fr.index.get(sh.id); return i === undefined ? Math.sqrt(sh.area / Math.PI) : RD[i]; };
     const wb = this.wb, bb = this.bb, nb = this.nb;
     wb.reset(); bb.reset(); nb.reset(); this.mb.reset();
     this.jointEnds = {}; this.jointGap = { rel: 0, parent: -1, child: -1, info: '' }; this.attachGap = 0; this.floating = []; this.jointInfo.clear();
@@ -1593,7 +1611,7 @@ export class TreeView {
       };
       const usePhoto = (t: { d: THREE.Texture; n: THREE.Texture }) => {
         m.map = t.d; m.normalMap = t.n; m.bumpMap = null;
-        m.normalScale.set(1.4, 1.4);
+        m.normalScale.setScalar(style === 'larch' ? 2.8 : 1.4); // stará borka modřínu je hluboce rozbrázděná
         this.photoU.value = 1;
         m.needsUpdate = true;
         this.needsRender = true;
@@ -1605,7 +1623,7 @@ export class TreeView {
       else {
         useProcedural();
         void this.barkPhoto(file).then(() => {
-          const t = this.photoCache.get(file), now = this.barkStyle === 'larch' ? 'pine' : this.barkStyle;
+          const t = this.photoCache.get(file), now = this.barkStyle;
           if (t && now === file) usePhoto(t);
         });
       }
@@ -1632,7 +1650,7 @@ export class TreeView {
       const ao = sh.dead ? 1 : 0.8 + 0.2 * sh.light;
       C[i * 3] = col[0] * ao; C[i * 3 + 1] = col[1] * ao; C[i * 3 + 2] = col[2] * ao;
       const ag = year - sh.bornYear;
-      BK[i] = sh.dead || ag < 2 ? 0 : sp.id === 'birch' ? birchWhite(ag, sh) : leafySp ? sp.barkRough * smooth((ag - sp.barkAge * 0.4) / sp.barkAge) : smooth((ag - 1.5) / 5) * (0.6 + 0.4 * smooth(radiusOf(sh) / 1.2));
+      BK[i] = sh.dead || ag < 2 ? 0 : sp.id === 'birch' ? birchWhite(ag, sh) : sp.id === 'larch' ? larchRough(ag, sh) : leafySp ? sp.barkRough * smooth((ag - sp.barkAge * 0.4) / sp.barkAge) : smooth((ag - 1.5) / 5) * (0.6 + 0.4 * smooth(radiusOf(sh) / 1.2));
     }
     const endTan = (sh: Shoot): Vec3 => (sh.arc ? rotate(sh.dir, sh.arc.axis, sh.arc.angle) : sh.dir);
     // Nástupce vrcholu nasazený níž na seříznutém úseku (zpětný pupen, výhon z pahýlu): úsek se kreslí jen
@@ -1918,7 +1936,7 @@ export class TreeView {
           if (i === 0 && zone > 0.2) { const tb = Math.min(1.5, (1.6 * rb) / len); ts.unshift(-tb, -tb * 0.45); }
         }
         const rough = isBark ? clamp((rb - 0.3) * 0.05, 0, 0.07) : 0;
-        const tile = 2.4 + rb * 1.8; // silnější kmen má větší desky
+        const tile = (2.4 + rb * 1.8) * (style === 'larch' ? 1.7 : 1); // silnější kmen má větší desky; modřín má hrubou borku
         const tiles = Math.max(1, Math.round((6.2832 * rb) / tile));
         const v0 = VO[i] >= 0 ? VO[i] : (sh.id % 7) * 0.13;
         if (ck >= 0) VO[ck] = v0 + len / (tile * 2); // kresba kůry pokračuje do navazujícího úseku
@@ -2027,7 +2045,7 @@ export class TreeView {
         // průměru větve). Čerstvá měď je světlá a lesklá, s tím, jak dřevo tvar přebírá, tmavne (patina);
         // úplně tmavý drát už zarůstá do kůry a je v ní zčásti utopený.
         const wr = wireGauge(radiusOf(ws)) / 20; // poloměr drátu v cm
-        const set = wire.set, bite = ws.scar;
+        const set = wire.set, bite = wireBiting(s, ws);
         const k1 = Math.min(1, set / 0.9), k2 = bite ? 1 : Math.max(0, (set - 0.9) / 0.1) * 0.5;
         const mixc = (a: number, b: number, c: number) => (a + (b - a) * k1) * (1 - k2) + c * k2;
         const col = [mixc(0.95, 0.42, 0.13), mixc(0.56, 0.25, 0.09), mixc(0.34, 0.15, 0.07)]; // světlá měď → hnědá patina → skoro černá
@@ -2261,7 +2279,15 @@ export class TreeView {
       }
       for (const b of sh.buds) {
         at(b.t);
-        if (leafySp) drawBud(b.dir, sp.budLen * (0.7 + 0.03 * Math.min(20, b.len)) * budG, b.t > 0.98 && b.isMain ? 0 : rb * 0.6, sp.budFat, sp.budColor);
+        // pupen založený po zimním řezu není vidět hned: objeví se v předjaří (od poloviny února) a dva měsíce pozvolna roste
+        let swell = 1;
+        if (b.bornDay !== undefined) {
+          const bd = doyOf(b.bornDay), y0 = b.bornDay - bd;
+          const start = bd < 45 ? y0 + 45 : bd < 200 ? b.bornDay : y0 + 365 + 45;
+          swell = smooth((s.day - start) / 60); // roste pozvolna, jako nově vznikající pupen
+          if (swell < 0.03) continue;
+        }
+        if (leafySp) drawBud(b.dir, sp.budLen * (0.7 + 0.03 * Math.min(20, b.len)) * budG * swell, b.t > 0.98 && b.isMain ? 0 : rb * 0.6 * swell, sp.budFat, sp.budColor);
         else drawBud(b.dir, Math.min(1.5, 0.28 + 0.045 * b.len) * budG, b.kind === 'terminal' || b.t < 0.98 ? 0 : rt * 0.5);
       }
       // rašící svíčka: pupen nezmizí, ale protahuje se – na špičce svíčky zůstává, dokud nedoroste
