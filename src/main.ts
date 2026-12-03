@@ -629,22 +629,26 @@ interface BendPlan {
   z: number; // podíl délky ohýbaného úseku, přes který jde oblouk – končí v drženém místě
   base: State; tid: number; // stav po rozdělení a id ohýbaného úseku
   P: Vec3; d0: Vec3; G: Vec3; // začátek ohybu, směr větve v něm a držené místo (svět)
+  gain: number; // kolikrát je ohyb větší než úhel, o který se držené místo odkloní (2 = ruka na konci oblouku)
   zone: number; // délka ohýbaného úseku v cm
   held: number; safe: number;
 }
 const arcZ = () => Number($<HTMLInputElement>('wArc').value) / 100;
 /** Kde se větev ohne, když ji chytím v místě t: [místo rozdělení, držené místo]. */
-function bendSpot(sh: State['shoots'][number], t: number): [number, number] {
-  // bod ohybu položený Ctrl + klikem: ohýbá se od něj k ruce (jen když držím dál od kloubu než on)
+function bendSpot(sh: State['shoots'][number], t: number): [number, number, number] {
+  // bod ohybu položený Ctrl + klikem: větev se zalomí hned za ním (krátký oblouk) a zbytek až k ruce
+  // zůstane rovný a jen se otočí – jen když držím dál od kloubu než on
   if (pivot && pivot.shoot === sh.id && t > pivot.t + 0.05) {
-    const tg = Math.min(1, t);
-    return [sh.kind === 'shoot' && pivot.t >= 0.06 && pivot.t <= 0.94 ? pivot.t : 0, tg];
+    const hand = Math.min(1, t);
+    const at = sh.kind === 'shoot' && pivot.t >= 0.06 && pivot.t <= 0.94 ? pivot.t : 0;
+    const kink = Math.max(0.05, Math.min(0.3, 0.7 / Math.max(sh.len, 0.1))); // zalomení na ~0,7 cm
+    return [at, Math.min(hand, at + kink), hand];
   }
   // držené místo: úplně u nasazení by nebyla žádná páka
   const tg = Math.min(1, Math.max(t, 0.15, Math.min(0.9, 1.2 / Math.max(sh.len, 0.1))));
   let at = tg * (1 - arcZ());
   if (sh.kind !== 'shoot' || at < 0.06 || at > 0.94) at = 0;
-  return [at, tg];
+  return [at, tg, tg];
 }
 /** Je potřeba ohýbaný úsek rozdělit i na konci zóny? Ano, když dřívější oblouk pokračuje za ruku – jinak by ho
  *  nový ohyb narovnal. Vrací místo dělení v souřadnicích ohýbané části (0 = nedělit). */
@@ -671,7 +675,7 @@ function planBend(s: State, id: number, t: number): BendPlan | null {
   const sh = s.shoots.find((x) => x.id === id);
   if (!sh || sh.dead || sh.elong || sh.parent < 0) return null;
   // eslint-disable-next-line prefer-const
-  let [at, tg] = bendSpot(sh, t);
+  let [at, tg, hand] = bendSpot(sh, t);
   const to = bendTo(sh, at, tg);
   const base = structuredClone(s);
   const out = at > 0 ? splitShoot(base, id, at, !!to) : null;
@@ -682,9 +686,13 @@ function planBend(s: State, id: number, t: number): BendPlan | null {
   const z = cut2 ? 1 : out ? Math.min(1, (tg - at) / (1 - at)) : tg;
   const fr = computeFrames(base), j = fr.index.get(tid)!, tgt = base.shoots[j];
   const P: Vec3 = [fr.base[j * 3], fr.base[j * 3 + 1], fr.base[j * 3 + 2]];
-  const gp = shootPoint(tgt, z);
+  // ruka dál než konec oblouku (bod ohybu): držené místo je až u ruky a ohyb vychází menší než dvojnásobek
+  // odklonu – oblouk délky a a za ním rovný kus b: odklon ≈ ohyb · (a/2 + b) / (a + b)
+  const zh = cut2 || hand <= tg + 1e-6 ? z : out ? Math.min(1, (hand - at) / (1 - at)) : hand;
+  const a = z * tgt.len, b2 = Math.max(0, zh - z) * tgt.len;
+  const gp = shootPoint(tgt, zh);
   return {
-    id, at, to: cut2 ? to : 0, z, base, tid, P, d0: [...tgt.dir] as Vec3, G: [P[0] + gp[0], P[1] + gp[1], P[2] + gp[2]], zone: z * tgt.len,
+    id, at, to: cut2 ? to : 0, z, base, tid, P, d0: [...tgt.dir] as Vec3, G: [P[0] + gp[0], P[1] + gp[1], P[2] + gp[2]], zone: z * tgt.len, gain: (a + b2) / (a / 2 + b2),
     held: s.rules >= 8 ? heldArc(tgt)?.angle ?? 0 : 0, safe: bendLimit(base, tgt, z),
   };
 }
@@ -699,7 +707,7 @@ function solveBend(pl: BendPlan, T: Vec3): { axis: Vec3; angle: number } {
   const al = Math.hypot(ax[0], ax[1], ax[2]);
   if (al < 1e-7 * vl) return { axis: [0, 1, 0], angle: 0 };
   const cap = pl.held + pl.safe * (pl.base.rules >= 6 ? 2 : 1.5); // dál už je prasknutí jisté
-  return { axis: [ax[0] / al, ax[1] / al, ax[2] / al], angle: Math.min(2 * Math.acos(Math.max(-1, Math.min(1, c))), cap) };
+  return { axis: [ax[0] / al, ax[1] / al, ax[2] / al], angle: Math.min(pl.gain * Math.acos(Math.max(-1, Math.min(1, c))), cap) };
 }
 let bend: (BendPlan & { axis: Vec3; angle: number; depth: number; cx: number; cy: number }) | null = null;
 function syncArc() {
