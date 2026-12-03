@@ -1544,6 +1544,17 @@ export class TreeView {
     const n = s.shoots.length;
     const year = yearOf(s.day), doy = doyOf(s.day);
     const { base, tip } = fr;
+    // Kreslená síla výhonu: nový výhon nesmí být silnější než dřevo, ze kterého roste (silný pupen na tenké
+    // větvičce by jinak dal výhon tlustší než větev pod ním). Barva a borka se dál řídí skutečným průřezem.
+    const RD = new Float32Array(n).fill(-1);
+    const rdOf = (i: number): number => {
+      if (RD[i] >= 0) return RD[i];
+      const sh = s.shoots[i], pi = sh.parent >= 0 ? fr.index.get(sh.parent) : undefined;
+      const own = Math.sqrt(sh.area / Math.PI);
+      return (RD[i] = pi === undefined ? own : Math.min(own, rdOf(pi) * (sh.attachT > 0.98 ? 1 : 0.92)));
+    };
+    for (let i = 0; i < n; i++) rdOf(i);
+    const radiusOf = (sh: Shoot) => { const i = fr.index.get(sh.id); return i === undefined ? Math.sqrt(sh.area / Math.PI) : RD[i]; };
     const wb = this.wb, bb = this.bb, nb = this.nb;
     wb.reset(); bb.reset(); nb.reset(); this.mb.reset();
     this.jointEnds = {}; this.jointGap = { rel: 0, parent: -1, child: -1, info: '' }; this.attachGap = 0; this.floating = []; this.jointInfo.clear();
