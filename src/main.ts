@@ -350,7 +350,7 @@ function describe(p: Pick): Described | null {
     const young = sh.elong && sh.kind === 'shoot';
     return {
       title: young ? _t("Zaštípnout letorost") : sub ? _t("Zkrátit větev") : _t("Zkrátit výhon"),
-      detail: `${young ? _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t)) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft ? again : ''}`,
+      detail: `${young ? (s.rules >= 22 ? _tf("Odstraní {0} %. Výhon už nedoroste, zůstane {1}.", pctL, cm(sh.len * t)) : _tf("Odstraní {0} %. Zbytek doroste na {1}.", pctL, cm(sh.targetLen * t))) : _tf("Zůstane {0} z {1}.", cm(sh.len * t), cm(sh.len))}${plus}${leavesLeft || budsLeft ? again : ''}`,
       danger: dangerL, pick,
       action: { type: 'cut', shoot: sh.id, t, label: young ? _tf("Zaštípnut letorost o {0} %", pctL) : sub ? _tf("Zkrácena větev o {0} %", pctL) : _tf("Zkrácen výhon o {0} %", pctL) },
     };
@@ -1088,7 +1088,8 @@ function pinchList(s: State): { shoot: number; t: number }[] {
   const sp = speciesOf(s), yr = yearOf(s.day);
   if (sp.kind !== 'leafy') return [];
   // rostoucí letorost se měří konečnou délkou, na kterou by dorostl – jinak by po zaštípnutí v červnu zůstal dlouhý
-  const full = (q: Shoot) => (q.elong ? Math.max(q.len, q.targetLen) : q.len);
+  // (od v22 zaštípnutý letorost nedorůstá, takže se měří tím, co už narostlo)
+  const full = (q: Shoot) => (q.elong && s.rules < 22 ? Math.max(q.len, q.targetLen) : q.len);
   return s.shoots.filter((q) => !q.dead && q.kind === 'shoot' && q.bornYear === yr && q.order > 0 && !q.tipCut && full(q) > 3.2 * sp.internode)
     .map((q) => ({ shoot: q.id, t: Math.min(0.9, Math.max(0.1, (2.3 * sp.internode) / full(q))) }));
 }

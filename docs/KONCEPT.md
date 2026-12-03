@@ -428,3 +428,7 @@ nejvyšší možná délka výhonů (až o 60 %) a staré dřevo s dostatkem sv�
 pupenů i z krátkých výhonů s jehlicemi, při velkém nepoměru po dvou. Tyto výhony smějí být až třikrát delší než
 běžné zpětné. Strom seříznutý na pahýl tak obrazí víc kratšími výhony po celé výšce místo jednoho metrového.
 
+**Pravidla v22 – zaštípnutí zastaví růst.** Zaštípnutý rostoucí letorost listnáče nebo modřínu končí u řezu (dřív
+dorostl na zkrácenou cílovou délku); délka, která měla ještě vyrůst, se počítá do druhého rašení, takže se výhon
+rozvětví.
+

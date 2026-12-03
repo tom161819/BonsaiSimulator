@@ -981,6 +981,25 @@ test('v21: modřín seříznutý na holý kmen obrazí víc kratšími výhony i
   assert.ok(b.low > a.low, `dole na kmeni vyrůstá víc výhonů (${b.low} proti ${a.low})`);
 });
 
+test('v22: zaštípnutý rostoucí letorost modřínu už nedorůstá a rozvětví se (ve v21 dorostl na polovinu cíle)', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(7, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * Y + 155);
+    const s = tl.state, yr = Math.floor(s.day / Y);
+    const q = s.shoots.filter((x) => !x.dead && x.elong && x.bornYear === yr && x.len > 3).sort((a, b) => b.targetLen - a.targetLen)[0];
+    const before = { len: q.len, target: q.targetLen };
+    tl.act({ type: 'cut', shoot: q.id, t: 0.5 });
+    tl.seek(4 * Y + 250);
+    const sh = tl.state.shoots.find((x) => x.id === q.id)!;
+    return { before, len: sh.len, kids: tl.state.shoots.filter((x) => x.parent === q.id && !x.dead).length, dead: sh.dead };
+  };
+  const a = run(21), b = run(22);
+  assert.ok(Math.abs(a.len - a.before.target * 0.5) < 0.5, `ve v21 dorostl na polovinu cílové délky (${a.len.toFixed(1)} cm)`);
+  assert.ok(Math.abs(b.len - b.before.len * 0.5) < 0.2 && !b.dead, `ve v22 zůstal u řezu (${b.len.toFixed(1)} cm z ${b.before.len.toFixed(1)})`);
+  assert.ok(b.kids >= 2, `a rozvětvil se (${b.kids} výhony)`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];

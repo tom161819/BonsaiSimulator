@@ -41,7 +41,8 @@
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Timeline } from '../src/sim/timeline';
-import { RULES_LATEST } from '../src/sim/params';
+// Skript je vyladěný na pravidla v20; novější pravidla mění růst po řezu a zaštipování, takže by se musel ladit znovu.
+const RULES = 20;
 import { YEAR, bendLimit, breakRisk, computeFrames, radiusOf, rootFill, rotate, stats } from '../src/sim/util';
 import { speciesOf } from '../src/sim/species';
 import type { ActionInput, Shoot, Vec3 } from '../src/sim/types';
@@ -92,7 +93,7 @@ type Fr = ReturnType<typeof computeFrames>;
 interface Pad { b: Shoot; base: Vec3; rel: number; reach: number; out: Vec3; side: Vec3; target: Vec3; flat: number; n: Vec3; }
 
 class Larch {
-  tl = new Timeline(CFG.seed, [], RULES_LATEST, 'larch');
+  tl = new Timeline(CFG.seed, [], RULES, 'larch');
   keep = new Set<number>(); // vybrané hlavní větve (po vyzvednutí z půdy)
   lifted = false;
   azWant = new Map<number, number>(); // kam má patro mířit (azimut po natočení stromu); větev se tam stáčí drátem u kmene
@@ -641,7 +642,7 @@ class Larch {
 
 const g = new Larch().run();
 const s = g.s, q = stats(s);
-const rec = { name: 'Modřín – volně vzpřímený', species: 'larch', seed: CFG.seed, rules: RULES_LATEST, day: s.day, height: q.height, actions: g.tl.actions };
+const rec = { name: 'Modřín – volně vzpřímený', species: 'larch', seed: CFG.seed, rules: RULES, day: s.day, height: q.height, actions: g.tl.actions };
 const out = process.argv[2] || 'larch.json';
 writeFileSync(out, JSON.stringify(rec));
 writeFileSync(out.replace(/\.json$/, '.code.txt'), 'BONSAI-SBIRKA-1:' + gzipSync(Buffer.from(JSON.stringify({ app: 'bonsai-simulator', v: 1, trees: [rec] }))).toString('base64'));
