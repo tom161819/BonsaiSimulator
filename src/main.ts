@@ -638,8 +638,9 @@ const arcZ = () => Number($<HTMLInputElement>('wArc').value) / 100;
 function bendSpot(sh: State['shoots'][number], t: number): [number, number, number] {
   // bod ohybu položený Ctrl + klikem: větev se zalomí hned za ním (krátký oblouk) a zbytek až k ruce
   // zůstane rovný a jen se otočí – jen když držím dál od kloubu než on
-  if (pivot && pivot.shoot === sh.id && t > pivot.t + 0.05) {
-    const hand = Math.min(1, t);
+  // (stačí držet kousek za bodem – u bodu těsně před koncem silného dřeva jiný kus ani není)
+  if (pivot && pivot.shoot === sh.id && t > pivot.t + 0.004) {
+    const hand = Math.min(1, Math.max(t, pivot.t + 0.03));
     const at = sh.kind === 'shoot' && pivot.t >= 0.06 && pivot.t <= 0.94 ? pivot.t : 0;
     const kink = Math.max(0.05, Math.min(0.3, 0.7 / Math.max(sh.len, 0.1))); // zalomení na ~0,7 cm
     return [at, Math.min(hand, at + kink), hand];
