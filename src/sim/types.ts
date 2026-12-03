@@ -68,6 +68,8 @@ export interface Shoot {
   split?: boolean; // vnější část výhonu rozděleného při drátování (nemá holou patu ani nový kloub)
   cutId?: number; // nextId v okamžiku řezu – výhony s vyšším id vyrostly až po něm
   stimulus: number; // podnět k tvorbě zpětných pupenů po řezu
+  /** v23: kolik stupňů prověšení (+) nebo napřimování (−) výhonu letos ještě zbývá a kolik připadá na den */
+  sagLeft?: number; sagStep?: number;
   light: number; // 0..1 oslunění
   leafLight?: number; // v10: světlo u listů výhonu (jemná mřížka, započítává i listy ve stejném shluku)
   shadedYear?: number; // v10: rok, kdy výhon kvůli stínu shodil listy (nebo je vůbec nevyrašil)
@@ -97,6 +99,8 @@ export interface State {
   pendingFlush?: number;
   /** v14: uvolnění vrcholové dominance po zkrácení vrcholu (0..1); spotřebuje se při zakládání pupenů */
   release?: number;
+  /** v23: kolik dní ještě běží postupné prověšování a napřimování naplánované pro tento rok */
+  sagDays?: number;
   /** v18: zásoby – nedávná produkce olistění, ze které strom po silném řezu obráží; rok od roku se vyčerpávají */
   stored?: number;
   /** v19: na jak velkou korunu (produkci olistění) jsou kořeny stavěné, a zásoby 0..1 */

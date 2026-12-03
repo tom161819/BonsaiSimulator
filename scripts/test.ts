@@ -1000,6 +1000,27 @@ test('v22: zaštípnutý rostoucí letorost modřínu už nedorůstá a rozvětv
   assert.ok(b.kids >= 2, `a rozvětvil se (${b.kids} výhony)`);
 });
 
+test('v23: větev se prověšuje postupně, ne jedním skokem; za rok dojde na stejný sklon jako ve v22', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'birch');
+    tl.seek(4 * Y + 10);
+    const q = tl.state.shoots.filter((x) => !x.dead && x.order === 1 && x.len > 8).sort((a, b) => b.len - a.len)[0];
+    let prev = NaN, jump = 0, at = NaN;
+    for (let d = 4 * Y + 250; d <= 5 * Y + 250; d += 5) {
+      tl.seek(d);
+      const a = Math.asin(tl.state.shoots.find((x) => x.id === q.id)!.dir[1]) * (180 / Math.PI);
+      if (!Number.isNaN(prev)) jump = Math.max(jump, Math.abs(a - prev));
+      prev = a; at = a;
+    }
+    return { jump, at };
+  };
+  const a = run(22), b = run(23);
+  assert.ok(a.jump > 3, `ve v22 se větev pohne skokem (${a.jump.toFixed(1)}° za 5 dní)`);
+  assert.ok(b.jump < 0.5, `ve v23 plynule (nejvíc ${b.jump.toFixed(2)}° za 5 dní)`);
+  assert.ok(Math.abs(a.at - b.at) < 0.5, `za rok stejný sklon (${a.at.toFixed(1)}° a ${b.at.toFixed(1)}°)`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];

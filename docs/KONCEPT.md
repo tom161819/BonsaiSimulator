@@ -432,3 +432,7 @@ běžné zpětné. Strom seříznutý na pahýl tak obrazí víc kratšími výh
 dorostl na zkrácenou cílovou délku); délka, která měla ještě vyrůst, se počítá do druhého rašení, takže se výhon
 rozvětví.
 
+**Pravidla v23 – plynulý pohyb větví.** Roční prověšení větví pod tíhou a napřimování náhradního vrcholu se dřív
+provedlo jedním skokem na podzim. Teď se ve stejný den jen naplánuje a rozloží do 200 denních kroků; nadrátování
+nebo dosažení meze pohyb zastaví.
+
