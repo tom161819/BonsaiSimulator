@@ -490,7 +490,18 @@ function refresh() {
     const show = s.rootCap !== undefined && s.rootCap > 0;
     $('sBalL').hidden = $('sBal').hidden = !show;
     if (show) {
-      const r = Math.round((s.production / s.rootCap!) * 100), v = Math.round((s.vigor ?? 1) * 100);
+      // koruna a kořeny podle dnešního stavu (ne podle posledního zakládání pupenů): po řezu nebo přesazení
+      // se údaj změní hned. Koruna = olistění, které strom nese (v zimě to, které vyraší), vážené světlem.
+      const sp = speciesOf(s);
+      let crown = 0;
+      const bare = doyOf(s.day) >= sp.colorDoy || s.gdd < sp.flushGdd; // bez listí: počítá se olistění, které na jaře vyraší
+      for (const q of s.shoots) {
+        if (q.dead || q.needleCount <= 0 || (!bare && q.needleLive <= 0)) continue;
+        const size = q.needleLen / sp.leafLen;
+        crown += q.needleCount * sp.leafUnits * size * size * (bare ? 1 : q.needleLive) * (q.kind === 'shoot' ? 1 : 1.6) * (s.rules >= 10 ? P.leafComp10 : 1) * (0.25 + 0.75 * q.light);
+      }
+      const cap = s.pot !== 'ground' ? P.crownPerRoot19 * s.roots : s.rootCap!;
+      const r = cap > 0 ? Math.round((crown / cap) * 100) : 0, v = Math.round((s.vigor ?? 1) * 100);
       $('sBal').textContent = _tf("{0} % · zásoby {1} %", Math.min(999, r), v);
       $('sBal').className = v < 30 ? 'warn' : '';
     }
