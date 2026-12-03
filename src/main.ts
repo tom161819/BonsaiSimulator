@@ -1619,10 +1619,15 @@ for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
       setTimeout(() => { land.hidden = true; }, 360);
     };
     $('landPlay').onclick = go;
+    // přihlášení rovnou z úvodní stránky (jen na webu s účty, a když hráč ještě přihlášený není)
+    const lg = $<HTMLButtonElement>('landLogin');
+    lg.hidden = !online || !!online.user();
+    online?.onAuth((u) => { lg.hidden = !!u; });
+    lg.onclick = () => { go(); if (!online?.user()) onlineUi.openAuth('in'); };
     // dokud je úvodní stránka otevřená, klávesy hry (mezerník = čas, 1–4 = nástroje) nefungují; Enter / mezerník = Hrát
     window.addEventListener('keydown', (e) => {
       if (land.hidden || e.key === 'Tab') return;
-      if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement && e.target.classList.contains('langBtn'))) { e.preventDefault(); go(); }
+      if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement && (e.target.classList.contains('langBtn') || e.target.id === 'landLogin'))) { e.preventDefault(); go(); }
       e.stopImmediatePropagation();
     }, true);
     $('landPlay').focus();
