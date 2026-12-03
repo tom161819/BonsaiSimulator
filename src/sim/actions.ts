@@ -124,7 +124,7 @@ function cut(s: State, id: number, t: number) {
           const endDir: Vec3 = sh.arc ? norm(rotate(sh.dir, sh.arc.axis, sh.arc.angle * Math.min(1, t / Math.max(sh.arc.z, 1e-3)))) : sh.dir;
           for (let j = 0; j < nb; j++) {
             const side = tiltDir(endDir, sp.branchAngle * (nb === 1 ? 0.25 : 0.7), j * Math.PI + id);
-            sh.buds.push({ id: s.nextId++, kind: 'pinch', t: (j === 0 ? 1 : 0.8) * t, dir: side, len: len * (j === 0 ? 1 : 0.85), order: j === 0 ? sh.order : sh.order + 1, isMain: j === 0 });
+            sh.buds.push({ id: s.nextId++, kind: 'pinch', t: (j === 0 ? 1 : 0.8) * t, dir: side, len: len * (j === 0 ? 1 : 0.85), order: j === 0 ? sh.order : sh.order + 1, isMain: j === 0, bornDay: s.day });
           }
           sh.needleCount = Math.max(sh.needleCount, 1);
           sh.dormant = Math.max(0, (sh.dormant ?? 0) - nb);

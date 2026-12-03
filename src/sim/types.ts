@@ -24,6 +24,8 @@ export interface Bud {
   isMain: boolean;
   /** druhý růst po zaštípnutí: den, kdy pupen vyraší ještě v téže sezóně */
   flushDay?: number;
+  /** v24: pupen založený po řezu mimo dobu růstu – den řezu; na stromě se objeví až v předjaří a postupně nalévá */
+  bornDay?: number;
 }
 
 /** Drát na výhonu: ohyb = otočení výhonu i s podstromem kolem jeho paty. */

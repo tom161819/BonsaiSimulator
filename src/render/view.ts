@@ -2268,7 +2268,15 @@ export class TreeView {
       }
       for (const b of sh.buds) {
         at(b.t);
-        if (leafySp) drawBud(b.dir, sp.budLen * (0.7 + 0.03 * Math.min(20, b.len)) * budG, b.t > 0.98 && b.isMain ? 0 : rb * 0.6, sp.budFat, sp.budColor);
+        // pupen založený po zimním řezu není vidět hned: objeví se v předjaří (od poloviny února) a dva měsíce pozvolna roste
+        let swell = 1;
+        if (b.bornDay !== undefined) {
+          const bd = doyOf(b.bornDay), y0 = b.bornDay - bd;
+          const start = bd < 45 ? y0 + 45 : bd < 200 ? b.bornDay : y0 + 365 + 45;
+          swell = smooth((s.day - start) / 60); // roste pozvolna, jako nově vznikající pupen
+          if (swell < 0.03) continue;
+        }
+        if (leafySp) drawBud(b.dir, sp.budLen * (0.7 + 0.03 * Math.min(20, b.len)) * budG * swell, b.t > 0.98 && b.isMain ? 0 : rb * 0.6 * swell, sp.budFat, sp.budColor);
         else drawBud(b.dir, Math.min(1.5, 0.28 + 0.045 * b.len) * budG, b.kind === 'terminal' || b.t < 0.98 ? 0 : rt * 0.5);
       }
       // rašící svíčka: pupen nezmizí, ale protahuje se – na špičce svíčky zůstává, dokud nedoroste
