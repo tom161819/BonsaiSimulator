@@ -137,7 +137,8 @@ export const P = {
   // --- prověšování větví vahou ---
   sagK: 0.02, // stupně za rok ≈ sagK · olistění větve · vodorovnost / průřez
   sagMaxPerYear: 2.5,
-  sagShaped27: 0.25, // v27: dřevo, které drží tvar z drátu, se pod tíhou prověšuje jen z této části
+  sagShaped27: 0.06, // v27: dřevo, které drží tvar z drátu, se pod tíhou prověšuje jen z této části
+  sagAll27: 0.5, // v27: a všechno dřevo se prověšuje a napřimuje jen z poloviny
   sagDays23: 200, // v23: roční prověšení a napřimování se rozloží do tolika dní místo jednoho skoku
   sagFloor: 0.02, // větev se neprověsí pod tento sklon (složka y směru)
 

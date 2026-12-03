@@ -450,6 +450,6 @@ druhé rašení, mimo ni výhon na jaře (v24). Ve stínu usychá jako dřív; b
 
 **Pravidla v27 – vydrátovaný strom drží tvar.** Prověšení pod tíhou a napřimování vrcholu se počítalo pro každý úsek
 větve zvlášť a úhly se sčítaly; větev rozdělená drátováním na pět úseků se tak za rok naklonila pětkrát víc. Teď
-se osa větve pohne jen jednou. Dřevo se zafixovaným obloukem nebo natočením se samo nenapřimuje a prověšuje se
-jen ze čtvrtiny.
+se osa větve pohne jen jednou a jen z poloviny. Dřevo se zafixovaným obloukem nebo natočením se samo nenapřimuje
+a prověšuje se jen ze 6 %.
 

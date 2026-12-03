@@ -692,7 +692,8 @@ function sag(s: State, mode: 0 | 1 | 2 = 0) {
       const cont = pi !== undefined && sh.isMain && sh.attachT > 0.98 && s.shoots[pi].order === sh.order;
       if (cont && moved[pi!]) deg = 0;
       // dřevo, které drží tvar daný drátem (zafixovaný oblouk nebo natočení), se samo nenapřimuje a prověšuje málo
-      if (deg !== 0 && (sh.arc || sh.twist)) deg = deg < 0 ? 0 : deg * P.sagShaped27;
+      deg *= P.sagAll27;
+      if (deg !== 0 && (sh.arc || sh.twist)) deg = deg < 0 ? 0 : (deg * P.sagShaped27) / P.sagAll27;
       moved[i] = (cont && moved[pi!]) || Math.abs(deg) > 0.02 ? 1 : 0;
     }
     if (mode === 1) { sh.sagLeft = Math.abs(deg) > 0.02 ? deg : 0; sh.sagStep = deg / P.sagDays23; deg = 0; }
