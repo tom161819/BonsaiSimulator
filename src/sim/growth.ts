@@ -660,6 +660,8 @@ function sag(s: State, mode: 0 | 1 | 2 = 0) {
   const year = yearOf(s.day);
   // matice 3×3 po řádcích; null = beze změny
   const M: (number[] | null)[] = new Array(n).fill(null);
+  // v27: která osa (řetěz navazujících úseků jedné větve) se letos už hýbe – další úseky téže osy se nehýbou znovu
+  const moved = new Uint8Array(n);
   const mul = (m: number[] | null, v: Vec3): Vec3 => (m ? [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]] : v);
   for (let i = 0; i < n; i++) {
     const sh = s.shoots[i];
@@ -682,6 +684,16 @@ function sag(s: State, mode: 0 | 1 | 2 = 0) {
     } else if (s.rules >= 3 && sh.heir && !sh.dead && !sh.wire && d[1] < P.heirUpDone) {
       // větev, která převzala vrchol, se tlakovým dřevem rok od roku zvedá ke svislici
       deg = -clamp(P.heirUpK / (1 + 6 * Math.sqrt(sh.area / Math.PI)), P.heirUpMin, P.heirUpMax);
+    }
+    if (s.rules >= 27 && mode !== 2) {
+      // Větev rozdělená drátováním na úseky se dřív prověsila (nebo napřímila) v každém úseku zvlášť a úhly se
+      // sčítaly – čím víc drátovaná, tím víc se za rok naklonila. Teď se osa pohne jen jednou, u prvního úseku.
+      const pi = sh.parent >= 0 ? idx.get(sh.parent) : undefined;
+      const cont = pi !== undefined && sh.isMain && sh.attachT > 0.98 && s.shoots[pi].order === sh.order;
+      if (cont && moved[pi!]) deg = 0;
+      // dřevo, které drží tvar daný drátem (zafixovaný oblouk nebo natočení), se samo nenapřimuje a prověšuje málo
+      if (deg !== 0 && (sh.arc || sh.twist)) deg = deg < 0 ? 0 : deg * P.sagShaped27;
+      moved[i] = (cont && moved[pi!]) || Math.abs(deg) > 0.02 ? 1 : 0;
     }
     if (mode === 1) { sh.sagLeft = Math.abs(deg) > 0.02 ? deg : 0; sh.sagStep = deg / P.sagDays23; deg = 0; }
     if (Math.abs(deg) > (mode === 2 ? 1e-6 : 0.02) && horiz > 0.05) {

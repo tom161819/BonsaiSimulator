@@ -448,3 +448,8 @@ posuzuje jen to, o kolik větev zesílila pod drátem, který na ní je. Jizva n
 ani pupen, dřív odumřel. Teď, má-li osvětlení nad 20 %, dostane u řezu náhradní pupen: v době růstu z něj vyraší
 druhé rašení, mimo ni výhon na jaře (v24). Ve stínu usychá jako dřív; bříza si ponechává riziko zasychání po řezu.
 
+**Pravidla v27 – vydrátovaný strom drží tvar.** Prověšení pod tíhou a napřimování vrcholu se počítalo pro každý úsek
+větve zvlášť a úhly se sčítaly; větev rozdělená drátováním na pět úseků se tak za rok naklonila pětkrát víc. Teď
+se osa větve pohne jen jednou. Dřevo se zafixovaným obloukem nebo natočením se samo nenapřimuje a prověšuje se
+jen ze čtvrtiny.
+

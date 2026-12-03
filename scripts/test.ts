@@ -1118,6 +1118,32 @@ test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a 
   }
 });
 
+test('v27: větev vydrátovaná na víc úseků se po zafixování a sundání drátu naklání mnohem méně než ve v26', () => {
+  const Y = YEAR;
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't10', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'birch');
+    tl.seek(3 * Y + 20);
+    const br = tl.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && q.len > 10).sort((a, b) => b.len - a.len)[0];
+    const ax = norm(cross(br.dir, [0, 1, 0]));
+    // tři ohyby za sebou: větev se rozdělí na úseky
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.2, z: 0.6, at: 0.6 });
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: -0.2, z: 0.6, at: 0.5 });
+    tl.act({ type: 'wire', shoot: br.id, axis: ax, angle: 0.2, z: 0.6 });
+    tl.seek(5 * Y + 20);
+    tl.act({ type: 'unwireAll' });
+    const sub = new Set<number>([br.id]); for (const q of tl.state.shoots) if (sub.has(q.parent) && q.isMain && q.attachT > 0.98) sub.add(q.id);
+    const d0 = new Map(tl.state.shoots.filter((q) => sub.has(q.id)).map((q) => [q.id, [...q.dir] as Vec3]));
+    tl.seek(7 * Y + 20);
+    let max = 0;
+    for (const q of tl.state.shoots) { const a = d0.get(q.id); if (a && !q.dead) max = Math.max(max, Math.acos(Math.min(1, q.dir[0] * a[0] + q.dir[1] * a[1] + q.dir[2] * a[2])) * (180 / Math.PI)); }
+    return { max, segs: d0.size };
+  };
+  const a = run(26), b = run(27);
+  assert.ok(a.segs >= 3, 'větev je rozdělená na úseky');
+  assert.ok(a.max > 6, `ve v26 se konec větve za dva roky naklonil (${a.max.toFixed(1)}°)`);
+  assert.ok(b.max < a.max * 0.5, `ve v27 méně než z poloviny (${b.max.toFixed(1)}° proti ${a.max.toFixed(1)}°)`);
+});
+
 test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
