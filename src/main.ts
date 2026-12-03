@@ -1114,7 +1114,7 @@ function loadShelf(): Kept[] {
 function saveShelf(list: Kept[]): boolean {
   try { localStorage.setItem(SHELF, JSON.stringify(list)); return true; } catch { return false; }
 }
-function syncShelfBtn() { const n = loadShelf().length; $('shelfBtn').textContent = n ? _tf("Moje sbírka ({0})", n) : _t("Moje sbírka"); }
+function syncShelfBtn() { const n = loadShelf().length, c = $('shelfBtnCount'); c.hidden = !n; c.textContent = String(n); $('shelfBtn').setAttribute('aria-label', n ? _tf("Moje sbírka ({0})", n) : _t("Moje sbírka")); }
 
 $('keep').onclick = async () => {
   const s = tl.state;
@@ -1292,7 +1292,7 @@ function renderSamples() {
   }
   layoutBench(items);
 }
-$('samplesBtn').onclick = () => { playing = false; renderSamples(); $('shelf').hidden = false; refresh(); };
+void renderSamples; // vzorová sbírka už v liště není; kód zůstává pro případné vrácení
 
 /** Strom ve sbírce – z prohlížeče (local) nebo z účtu (cloud). */
 interface ShelfEntry { key: string; name: string; thumb: string | null; species: string; seed: number; rules: number; day: number; actions: Action[]; height: number; cloud?: CloudTree }

@@ -50,7 +50,7 @@
     pointer-events: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 12px 14px; min-width: 0;
   }
-  #collection { grid-area: phases; justify-self: start; align-self: start; display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 10px; max-width: calc(100% - 200px); }
+  #collection { grid-area: phases; justify-self: start; align-self: start; display: flex; align-items: center; gap: 2px; flex-wrap: wrap; padding: 5px; border-radius: 12px; max-width: calc(100% - 200px); }
   #phases { grid-area: phases; justify-self: end; align-self: start; width: 190px; }
   #phaseList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
   #phaseList li { padding: 4px 8px; border: 2px solid transparent; border-radius: 7px; color: var(--muted); font-size: 12.5px; line-height: 1.25; }
@@ -520,10 +520,21 @@
   /* při přepnutí se barvy panelů plynule přelijí (třída je jen na chvíli) */
   .themefx .panel, .themefx button, .themefx select, .themefx #tip, .themefx #keys kbd { transition: background-color .38s ease, color .38s ease, border-color .38s ease, box-shadow .38s ease; }
   /* nastavení: tlačítko s ozubeným kolem a rozbalovací panel */
-  #settingsBtn { display: inline-flex; align-items: center; gap: 6px; }
-  #settingsBtn svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
-  #settingsBtn[aria-expanded="true"] { border-color: var(--accent); }
+  /* horní lišta: jedna hlavní akce, tři odkazy s ikonou; bez rámečků, oddělené tenkou čárou */
+  #collection button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 7px 11px; border-radius: 8px; min-height: 34px; white-space: nowrap; transition: background .15s, color .15s; }
+  #collection button:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+  #collection svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  #collection .tbPrimary { background: var(--accent); color: var(--accent-fg); font-weight: 600; padding-inline: 12px 14px; }
+  #collection .tbPrimary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--fg)); }
+  #collection .tbPrimary svg { stroke-width: 2; }
+  #collection .tbSep { width: 1px; height: 20px; background: var(--line); margin-inline: 4px; flex: none; }
+  #shelfBtnCount { font: 600 11px/1 var(--body); padding: 3px 6px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 24%, transparent); font-variant-numeric: tabular-nums; }
+  /* nastavení jen jako ozubené kolo (popisek zůstává pro čtečky a v nápovědě po najetí) */
+  #settingsBtn span { display: none; } #collection #settingsBtn { padding-inline: 9px; } #collection #settingsBtn svg { width: 18px; height: 18px; }
+  #settingsBtn svg { transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+  #collection #settingsBtn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
   #settingsBtn[aria-expanded="true"] svg { transform: rotate(90deg); }
+  @media (max-width: 760px) { #collection .tbSep { display: none; } #collection button { padding-inline: 9px; } }
   #settings {
     position: fixed; z-index: 20; width: min(372px, calc(100vw - 16px)); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
     display: flex; flex-direction: column; gap: 14px; padding: 14px; background: var(--panel-solid);
@@ -623,34 +634,13 @@
       </dl>
     </div>
   </div>
-  <div class="panel" id="collection">
-    <button id="keep">Přidat do sbírky</button>
-    <button id="shelfBtn">Moje sbírka</button>
-    <button id="samplesBtn">Vzorová sbírka</button>
-    <button id="expoBtn" title="Stromy hráčů, hodnocení a žebříčky">Výstava</button>
-    <select id="rules" aria-label="Verze pravidel růstu" title="Verze pravidel růstu. v1 = původní; v2 = miska strom uživí, slabé výhony se větví, seříznutý vrchol nahradí větev; v3 = navíc soběstačné větve (spodní větve neodumírají kvůli silnému vrcholu); v6 = tolerantnější drátování; v7 = vrcholová dominance listnáčů a modřínu (strom roste hlavně nahoře, spodní patra méně obrůstají, zkrácený kmen vyžene nový vrchol); v8 = opakované drátování počítá jen ohyb navíc proti tvaru, který větev už drží; v9 = nádoba růst opravdu omezuje (přerostlý strom stagnuje a po letech chřadne, dokud ho nepřesadíte); v10 = na drobných výhonech jsou listy menší, zastíněné listy žloutnou a opadávají, nástroj Listy na prosvětlení; v11 = výhonky z druhého rašení po zaštípnutí si zakládají pupeny a v zimě neusychají; v12 = v nádobě roste plevel a bere kořenům místo; v13 = výhonky z druhého rašení po zkrácení listnáče v době růstu vyrůstají u řezu (dřív mohly viset ve vzduchu za koncem větve); v14 = zkrácení vrcholu uvolní vrcholovou dominanci listnáčů a modřínu: spodní patra zesílí a obrazí i ze spících pupenů, zaštípnutý výhon se větví i při menší síle. v15 = větev zkrácená v bezlistém stavu neodumře, když pod řezem zůstal krátký výhon s pupenem. v16 = větvička zkrácená na krátké výhony (pupeny) z nich příští jaro vyžene až dva nové výhony, i ve spodních patrech; v17 = na opakovaně zkracované (rozvětvené) větvi rostou nové výhony kratší, takže hotový obláček potřebuje méně údržby; v18 = strom má zásoby: po silném řezu obráží silou z předchozích let, ne jen podle toho, kolik listí mu zbylo (zásoby se za pár let vyčerpají); v19 = rovnováha kořenů a koruny: koruna dorůstá do velikosti, na kterou má strom kořeny – po řezu koruny silně obráží, po zkrácení kořenů zpomalí, opakovaný silný řez zásoby vyčerpá; v20 = modřín má dřevo dlouho ohebné (jdou ohnout i silnější větve) a starý modřín tvoří na větvích kratší výhony. Přechod z v13 a novějších na nejnovější pravidla platí až ode dneška, dosavadní růst nemění.">
-      <option value="20">Pravidla v20</option>
-      <option value="19">Pravidla v19</option>
-      <option value="18">Pravidla v18</option>
-      <option value="17">Pravidla v17</option>
-      <option value="16">Pravidla v16</option>
-      <option value="15">Pravidla v15</option>
-      <option value="14">Pravidla v14</option>
-      <option value="13">Pravidla v13</option>
-      <option value="12">Pravidla v12</option>
-      <option value="11">Pravidla v11</option>
-      <option value="10">Pravidla v10</option>
-      <option value="9">Pravidla v9</option>
-      <option value="8">Pravidla v8</option>
-      <option value="7">Pravidla v7</option>
-      <option value="6">Pravidla v6</option>
-      <option value="5">Pravidla v5</option>
-      <option value="4">Pravidla v4</option>
-      <option value="3">Pravidla v3</option>
-      <option value="2">Pravidla v2</option>
-      <option value="1">Pravidla v1</option>
-    </select>
-    <button id="settingsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings" title="Zobrazení, pozadí a pracovní stůl"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M8.6 1.8h2.8l.4 2.3 1.5.8 2.2-.9 1.4 2.4-1.8 1.5v1.8l1.8 1.5-1.4 2.4-2.2-.9-1.5.8-.4 2.3H8.6l-.4-2.3-1.5-.8-2.2.9-1.4-2.4 1.8-1.5V8.4L3.1 6.9l1.4-2.4 2.2.9 1.5-.8z"/><circle cx="10" cy="10" r="2.6"/></svg><span>Nastavení</span></button>
+  <div class="panel" id="collection" role="toolbar" aria-label="Sbírka a nastavení">
+    <button id="keep" class="tbPrimary"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg><span>Uložit strom</span></button>
+    <span class="tbSep" aria-hidden="true"></span>
+    <button id="shelfBtn"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 16.5h15M5 16.5v-3.2h10v3.2M6.3 13.3c0-2.6 1.2-3.6 3.7-3.6s3.7 1 3.7 3.6M10 9.7V7.2M10 7.2c-2.2 0-3.4-1.2-3.4-3.2 2.2 0 3.4 1.2 3.4 3.2ZM10 6.4c0-1.6 1.1-2.7 3-2.7 0 1.7-1.1 2.7-3 2.7Z"/></svg><span id="shelfBtnLabel">Sbírka</span><b id="shelfBtnCount" hidden></b></button>
+    <button id="expoBtn" title="Stromy hráčů, hodnocení a žebříčky"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 13.6l-4.200 2.200.8-4.700L3.200 7.800l4.700-.7Z"/></svg><span>Výstava</span></button>
+    <span class="tbSep" aria-hidden="true"></span>
+    <button id="settingsBtn" aria-label="Nastavení" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings" title="Jazyk, zobrazení, pozadí, pracovní stůl a pravidla růstu"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M8.6 1.8h2.8l.4 2.3 1.5.8 2.2-.9 1.4 2.4-1.8 1.5v1.8l1.8 1.5-1.4 2.4-2.2-.9-1.5.8-.4 2.3H8.6l-.4-2.3-1.5-.8-2.2.9-1.4-2.4 1.8-1.5V8.4L3.1 6.9l1.4-2.4 2.2.9 1.5-.8z"/><circle cx="10" cy="10" r="2.6"/></svg><span>Nastavení</span></button>
   </div>
   <div class="panel" id="phases">
     <h2>Období roku</h2>
@@ -927,6 +917,32 @@
     <div class="tiles" id="setTable" role="group" aria-label="Pracovní stůl"></div>
   </section>
   <p class="hint">Najetím myší se volba hned ukáže, kliknutím se uloží. Fotky pozadí a desek: Poly Haven (CC0).</p>
+  <section>
+    <h2>Pravidla růstu</h2>
+    <select id="rules" style="width:100%" aria-label="Verze pravidel růstu" title="Verze pravidel růstu. v1 = původní; v2 = miska strom uživí, slabé výhony se větví, seříznutý vrchol nahradí větev; v3 = navíc soběstačné větve (spodní větve neodumírají kvůli silnému vrcholu); v6 = tolerantnější drátování; v7 = vrcholová dominance listnáčů a modřínu (strom roste hlavně nahoře, spodní patra méně obrůstají, zkrácený kmen vyžene nový vrchol); v8 = opakované drátování počítá jen ohyb navíc proti tvaru, který větev už drží; v9 = nádoba růst opravdu omezuje (přerostlý strom stagnuje a po letech chřadne, dokud ho nepřesadíte); v10 = na drobných výhonech jsou listy menší, zastíněné listy žloutnou a opadávají, nástroj Listy na prosvětlení; v11 = výhonky z druhého rašení po zaštípnutí si zakládají pupeny a v zimě neusychají; v12 = v nádobě roste plevel a bere kořenům místo; v13 = výhonky z druhého rašení po zkrácení listnáče v době růstu vyrůstají u řezu (dřív mohly viset ve vzduchu za koncem větve); v14 = zkrácení vrcholu uvolní vrcholovou dominanci listnáčů a modřínu: spodní patra zesílí a obrazí i ze spících pupenů, zaštípnutý výhon se větví i při menší síle. v15 = větev zkrácená v bezlistém stavu neodumře, když pod řezem zůstal krátký výhon s pupenem. v16 = větvička zkrácená na krátké výhony (pupeny) z nich příští jaro vyžene až dva nové výhony, i ve spodních patrech; v17 = na opakovaně zkracované (rozvětvené) větvi rostou nové výhony kratší, takže hotový obláček potřebuje méně údržby; v18 = strom má zásoby: po silném řezu obráží silou z předchozích let, ne jen podle toho, kolik listí mu zbylo (zásoby se za pár let vyčerpají); v19 = rovnováha kořenů a koruny: koruna dorůstá do velikosti, na kterou má strom kořeny – po řezu koruny silně obráží, po zkrácení kořenů zpomalí, opakovaný silný řez zásoby vyčerpá; v20 = modřín má dřevo dlouho ohebné (jdou ohnout i silnější větve) a starý modřín tvoří na větvích kratší výhony. Přechod z v13 a novějších na nejnovější pravidla platí až ode dneška, dosavadní růst nemění.">
+      <option value="20">Pravidla v20</option>
+      <option value="19">Pravidla v19</option>
+      <option value="18">Pravidla v18</option>
+      <option value="17">Pravidla v17</option>
+      <option value="16">Pravidla v16</option>
+      <option value="15">Pravidla v15</option>
+      <option value="14">Pravidla v14</option>
+      <option value="13">Pravidla v13</option>
+      <option value="12">Pravidla v12</option>
+      <option value="11">Pravidla v11</option>
+      <option value="10">Pravidla v10</option>
+      <option value="9">Pravidla v9</option>
+      <option value="8">Pravidla v8</option>
+      <option value="7">Pravidla v7</option>
+      <option value="6">Pravidla v6</option>
+      <option value="5">Pravidla v5</option>
+      <option value="4">Pravidla v4</option>
+      <option value="3">Pravidla v3</option>
+      <option value="2">Pravidla v2</option>
+      <option value="1">Pravidla v1</option>
+    </select>
+    <p class="hint">Přechod na nejnovější pravidla platí ode dneška a jde vrátit. Volba starší verze strom přepočítá od semínka.</p>
+  </section>
   <section>
     <h2>Rozpracovaný strom</h2>
     <button id="copyTree" style="width:100%">Zkopírovat strom jako kód</button>
