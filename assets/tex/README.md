@@ -4,7 +4,8 @@ Fotografické textury z Poly Haven (https://polyhaven.com), licence CC0. Zmenše
 
 | Soubor | Zdroj na Poly Haven | Použito pro | Úprava |
 | --- | --- | --- | --- |
-| pine_* | pine_bark | borovice, modřín | – |
+| pine_* | pine_bark | borovice | – |
+| larch_* | bark_willow_02 | modřín (stará borka) | ztmaveno a lehce oteplena (šedohnědé desky, hluboké svislé brázdy) |
 | oak_* | jolcham_oak_bark_01 | dub | – |
 | birch_* | sakura_bark | bříza | odbarveno a zesvětleno (vodorovné čočinky) |
 | beech_* | japanese_zelkova_bark | buk | odbarveno, zesvětleno |

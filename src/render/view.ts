@@ -67,7 +67,7 @@ const RAD = 6;
 const loadTex = (url: string) => new THREE.TextureLoader().loadAsync(url).catch(() => null);
 const BARK_STYLES: BarkStyle[] = ['pine', 'larch', 'maple', 'oak', 'birch', 'beech', 'hornbeam'];
 /** soubor fotografické kůry pro druh (modřín má kůru borovice) */
-const barkFile = (speciesId: string) => { const st = BARK_STYLES.find((x) => x === speciesId) ?? 'pine'; return st === 'larch' ? 'pine' : st; };
+const barkFile = (speciesId: string) => BARK_STYLES.find((x) => x === speciesId) ?? 'pine';
 /** šířka desky pracovního stolu v cm */
 const TABLE_W = 110;
 
@@ -171,6 +171,9 @@ function patchTexture(): THREE.DataTexture {
 
 /** Bříza bělokorá: bílá borka se objeví až na silnějším a starším dřevě – na kmeni zhruba od 1,5 cm průměru
  *  a 4 let, celá bílá kolem 5 cm a 11 let. Tenké větvičky zůstávají tmavě červenohnědé s čočinkami. */
+/** Modřín: mladý kmen a větve mají hladkou šedou kůru; hrubá, hluboce rozbrázděná borka se tvoří až na silném
+ *  a starém dřevě – zhruba od 1 cm průměru a 4 let, plná kolem 3 cm a 13 let; přechod je plynulý. */
+const larchRough = (age: number, sh: Shoot) => smooth((age - 4) / 9) * smooth((2 * radiusOf(sh) - 0.8) / 2.4);
 const birchWhite = (age: number, sh: Shoot) => smooth((age - 4) / 7) * smooth((2 * radiusOf(sh) - 1.5) / 3.5);
 
 /** Mladá větvička: jemné podélné rýhování, světlé čočinky a tmavší skvrnky. Šedá textura, kterou se
@@ -478,7 +481,11 @@ function woodColor(s: State, sh: Shoot, out: number[]) {
     // letorost zelený, pak barva větviček, s věkem kůra druhu (bříza bělá, buk šedne, dub tmavne)
     if (age === 0 && sh.elong) c = [0.5, 0.6, 0.3];
     else if (age <= 1) c = sp.twigColor;
-    else if (sp.id === 'birch') {
+    else if (sp.id === 'larch') {
+      // slámově žlutý letorost → hnědá větvička → hladká šedohnědá kůra mladého kmene; starou borku dodá textura
+      const k = smooth((age - 1) / 4), k2 = smooth((age - 4) / 8);
+      c = [0, 1, 2].map((q) => { const tw = sp.twigColor[q] + ([0.47, 0.38, 0.29][q] - sp.twigColor[q]) * k; return tw + ([0.5, 0.46, 0.4][q] - tw) * k2; });
+    } else if (sp.id === 'birch') {
       // tmavě červenohnědá větvička → měděně šedohnědá mladá kůra → bílá (jen silné a staré dřevo)
       const k = smooth((age - 1) / 6), wt = birchWhite(age, sh);
       c = [0, 1, 2].map((q) => { const brown = sp.twigColor[q] + ([0.5, 0.39, 0.33][q] - sp.twigColor[q]) * k; return brown + (sp.barkColor[q] - brown) * wt; });
@@ -1593,7 +1600,7 @@ export class TreeView {
       };
       const usePhoto = (t: { d: THREE.Texture; n: THREE.Texture }) => {
         m.map = t.d; m.normalMap = t.n; m.bumpMap = null;
-        m.normalScale.set(1.4, 1.4);
+        m.normalScale.setScalar(style === 'larch' ? 2.8 : 1.4); // stará borka modřínu je hluboce rozbrázděná
         this.photoU.value = 1;
         m.needsUpdate = true;
         this.needsRender = true;
@@ -1605,7 +1612,7 @@ export class TreeView {
       else {
         useProcedural();
         void this.barkPhoto(file).then(() => {
-          const t = this.photoCache.get(file), now = this.barkStyle === 'larch' ? 'pine' : this.barkStyle;
+          const t = this.photoCache.get(file), now = this.barkStyle;
           if (t && now === file) usePhoto(t);
         });
       }
@@ -1632,7 +1639,7 @@ export class TreeView {
       const ao = sh.dead ? 1 : 0.8 + 0.2 * sh.light;
       C[i * 3] = col[0] * ao; C[i * 3 + 1] = col[1] * ao; C[i * 3 + 2] = col[2] * ao;
       const ag = year - sh.bornYear;
-      BK[i] = sh.dead || ag < 2 ? 0 : sp.id === 'birch' ? birchWhite(ag, sh) : leafySp ? sp.barkRough * smooth((ag - sp.barkAge * 0.4) / sp.barkAge) : smooth((ag - 1.5) / 5) * (0.6 + 0.4 * smooth(radiusOf(sh) / 1.2));
+      BK[i] = sh.dead || ag < 2 ? 0 : sp.id === 'birch' ? birchWhite(ag, sh) : sp.id === 'larch' ? larchRough(ag, sh) : leafySp ? sp.barkRough * smooth((ag - sp.barkAge * 0.4) / sp.barkAge) : smooth((ag - 1.5) / 5) * (0.6 + 0.4 * smooth(radiusOf(sh) / 1.2));
     }
     const endTan = (sh: Shoot): Vec3 => (sh.arc ? rotate(sh.dir, sh.arc.axis, sh.arc.angle) : sh.dir);
     // Nástupce vrcholu nasazený níž na seříznutém úseku (zpětný pupen, výhon z pahýlu): úsek se kreslí jen
@@ -1918,7 +1925,7 @@ export class TreeView {
           if (i === 0 && zone > 0.2) { const tb = Math.min(1.5, (1.6 * rb) / len); ts.unshift(-tb, -tb * 0.45); }
         }
         const rough = isBark ? clamp((rb - 0.3) * 0.05, 0, 0.07) : 0;
-        const tile = 2.4 + rb * 1.8; // silnější kmen má větší desky
+        const tile = (2.4 + rb * 1.8) * (style === 'larch' ? 1.7 : 1); // silnější kmen má větší desky; modřín má hrubou borku
         const tiles = Math.max(1, Math.round((6.2832 * rb) / tile));
         const v0 = VO[i] >= 0 ? VO[i] : (sh.id % 7) * 0.13;
         if (ck >= 0) VO[ck] = v0 + len / (tile * 2); // kresba kůry pokračuje do navazujícího úseku
