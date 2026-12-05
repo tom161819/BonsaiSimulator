@@ -803,6 +803,15 @@ export function step(s: State) {
       if (sh.twist) sh.twistSet = Math.min(1, (sh.twistSet ?? 0) + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r)); // natočení se fixuje stejně rychle
       if (sh.area > sh.wire.area0 * (leafy ? sp.wireBite : P.wireBite)) sh.scar = true;
     }
+    if (s.rules >= 29 && sh.scar) {
+      if (sh.wire) {
+        // čím déle drát zarůstá, tím hlubší rýha; hojit se začne až po sundání
+        const over = sh.area / (sh.wire.area0 * (leafy ? sp.wireBite : P.wireBite)) - 1;
+        sh.scarDeep = Math.max(sh.scarDeep ?? 0, 0.4 + 0.6 * clamp(over / P.scarDeepOver29, 0, 1));
+        sh.scarArea = undefined;
+      } else if (sh.scarArea === undefined) sh.scarArea = sh.area;
+      else if (sh.area >= sh.scarArea * P.scarHeal29) { sh.scar = false; sh.scarArea = undefined; sh.scarDeep = undefined; } // přerostlá kůrou
+    }
     if (sh.elong) {
       let e: number;
       if (sh.kind === 'hypocotyl') {

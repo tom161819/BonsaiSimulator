@@ -82,7 +82,9 @@ export interface Shoot {
   wire: Wire | null;
   /** oblouk: výhon se od paty plynule stáčí kolem osy o úhel angle na prvních z své délky */
   arc: { axis: Vec3; angle: number; z: number } | null;
-  scar: boolean; // drát zarostl do kůry – trvalá jizva
+  scar: boolean; // drát zarostl do kůry – jizva (od v29 se tloustnutím větve zahojí)
+  scarArea?: number; // v29: průřez větve ve chvíli, kdy z ní byl zarostlý drát sundán
+  scarDeep?: number; // v29: jak hluboko drát zarostl (0,4 = sotva, 1 = hluboko)
   male: boolean; // samčí šištice na bázi letorostu (jen v roce vzniku)
   cone: boolean; // samičí šiška u vrcholu (zraje do 3. roku)
   /** olistěné druhy: počet živých úžlabních pupenů / krátkých výhonů na tomto úseku */

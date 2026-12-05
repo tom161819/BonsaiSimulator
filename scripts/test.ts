@@ -1118,6 +1118,28 @@ test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a 
   }
 });
 
+test('v29: jizva po zarostlém drátu se s tloustnutím větve (ve volné půdě) zahojí, ve v28 zůstává', () => {
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'ground', potId: 'ground', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'birch');
+    tl.seek(3 * YEAR + 20);
+    const br = tl.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && q.len > 10).sort((a, b) => b.len - a.len)[0];
+    tl.act({ type: 'wire', shoot: br.id, axis: norm(cross(br.dir, [0, 1, 0])), angle: 0.2 });
+    tl.seek(6 * YEAR + 20);
+    const scarred = tl.state.shoots.filter((q) => q.scar && q.wire).length;
+    tl.act({ type: 'unwireAll' });
+    tl.seek(6 * YEAR + 40);
+    const after = tl.state.shoots.filter((q) => q.scar && !q.dead);
+    const noted = after.filter((q) => q.scarArea !== undefined).length;
+    tl.seek(10 * YEAR);
+    return { scarred, after: after.length, noted, late: tl.state.shoots.filter((q) => q.scar && !q.dead).length };
+  };
+  const a = run(28), b = run(29);
+  assert.ok(a.scarred > 0 && b.scarred > 0, 'drát za tři roky zarostl');
+  assert.ok(a.late >= a.after && a.after > 0, 've v28 jizva zůstává');
+  assert.ok(b.noted === b.after && b.after > 0, 've v29 si větev po sundání drátu zapamatuje průřez');
+  assert.ok(b.late < b.after, `ve v29 se jizvy časem zahojí (${b.late} z ${b.after})`);
+});
+
 test('v28: v roce přesazení plevel nenalétne, další rok ano', () => {
   const run = (rules: number) => {
     const tl = new Timeline(4, [{ day: 2 * YEAR + 60, type: 'repot', pot: 'bonsai', potId: 'b-oval-2.5', prune: 0 }], rules, 'maple');

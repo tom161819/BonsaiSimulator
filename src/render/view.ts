@@ -1914,6 +1914,8 @@ export class TreeView {
         const scaly = barkH && BK[i] > 0.12 && rb >= 0.4;
         // jizva po zarostlém drátu: spirálová rýha vtlačená do kůry (síť je tam hustší, aby šla vymodelovat)
         const scarG = sh.scar && !sh.wire && wireSrc[i] < 0 && len > 0.3 && !sh.dead;
+        // v29: rýha je mělčí, čím víc větev od sundání drátu ztloustla (kůra ji přerůstá), a hlubší po delším zarůstání
+        const scarK = scarG ? (sh.scarDeep ?? 1) * (sh.scarArea ? clamp(1 - (sh.area / sh.scarArea - 1) / (P.scarHeal29 - 1), 0, 1) : 1) : 0;
         const scarTurns = scarG ? len / Math.max(0.5, rb * 6.2832) : 0;
         // rýha plynule pokračuje přes spoj do sousedního úseku, pokud má jizvu i on; jinak se ke konci vytrácí
         const scarOf = (j: number) => j >= 0 && s.shoots[j].scar && !s.shoots[j].wire && !s.shoots[j].dead && s.shoots[j].len > 0.3;
@@ -2022,10 +2024,10 @@ export class TreeView {
             if (scarG && (!jStart || scarIn) && (!jEnd || scarOut)) {
               // rýha: sloupec 0 je dno, sousední sloupce tvoří stěny
               const tc2 = clamp(t, 0, 1), fd = (scarIn ? 1 : smooth((tc2 * len) / Math.max(0.15, r))) * (scarOut ? 1 : smooth(((1 - tc2) * len) / Math.max(0.15, r)));
-              const dc = Math.min(k, RN - k), gv = (dc === 0 ? 1 : dc === 1 ? 0.22 : 0) * fd;
-              rr -= Math.min(0.16, 0.2 * r) * gv; dk = 1 - (dc === 0 ? 0.6 : dc === 1 ? 0.25 : 0) * fd;
+              const dc = Math.min(k, RN - k), gv = (dc === 0 ? 1 : dc === 1 ? 0.22 : 0) * fd * scarK;
+              rr -= Math.min(0.16, 0.2 * r) * gv; dk = 1 - (dc === 0 ? 0.6 : dc === 1 ? 0.25 : 0) * fd * Math.sqrt(scarK);
               // normála se na stěnách rýhy naklání, aby se rýha i stínovala
-              const sl = dc === 1 ? (k === 1 ? 0.9 : -0.9) * fd : 0;
+              const sl = dc === 1 ? (k === 1 ? 0.9 : -0.9) * fd * scarK : 0;
               const ex2 = -u[0] * Math.sin(a) + w[0] * Math.cos(a), ey2 = -u[1] * Math.sin(a) + w[1] * Math.cos(a), ez2 = -u[2] * Math.sin(a) + w[2] * Math.cos(a);
               const hx = nx - ex2 * sl, hy = ny - ey2 * sl, hz = nz - ez2 * sl, hl = Math.hypot(hx, hy, hz);
               sn = [hx / hl, hy / hl, hz / hl];
