@@ -618,9 +618,15 @@
   button.tile[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--panel-solid)); color: var(--fg); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   #keys.off { display: none !important; }
   /* úvodní stránka (bonsaier.com): velké okno Hrát a pod ním vlajky jazyků; za ní rozostřená scéna */
-  #landing { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+  #landing { position: fixed; inset: 0; z-index: 50; display: grid; justify-items: center; padding: 16px; overflow-y: auto;
     background: radial-gradient(ellipse at 50% 30%, rgba(24, 46, 34, 0.5), rgba(6, 11, 9, 0.9)); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); transition: opacity .35s ease; }
   #landing[hidden] { display: none; }
+  .lWrap { margin: auto 0; }
+  .lAbout { width: 100%; box-sizing: border-box; color: rgba(236, 243, 238, 0.82); font-size: 14px; line-height: 1.55; padding: 4px 10px 24px; }
+  .lAbout h2 { color: rgba(236, 243, 238, 0.95); margin: 16px 0 6px; }
+  .lAbout p { margin: 0 0 8px; }
+  .lAbout ul { margin: 0; padding-left: 20px; }
+  .lAbout li { margin: 3px 0; }
   #landing.out { opacity: 0; pointer-events: none; }
   .lWrap { zoom: var(--uis, 1); display: flex; flex-direction: column; align-items: center; gap: 22px; width: min(620px, 100%); }
   .lCard { width: 100%; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 22px 26px 26px; display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -930,6 +936,21 @@
       </div>
     </div>
     <div class="lFlags langPick" role="group" aria-label="Jazyk"></div>
+    <section class="lAbout">
+      <h2>O hře</h2>
+      <p>Bonsai Simulator je bezplatná hra v prohlížeči, ve které vedete strom od semínka až po výstavní bonsaj. Strom roste podle skutečných zásad pěstování – reaguje na řez, drátování, zálivku, hnojení i velikost misky – a každý zásah se projeví až za měsíce a roky.</p>
+      <h2>Co ve hře děláte</h2>
+      <ul>
+        <li>Řez a zaštipování: tvarujete korunu a nutíte strom, aby se větvil.</li>
+        <li>Drátování: ohýbáte kmen a větve; drát je potřeba včas sundat, jinak zaroste do kůry.</li>
+        <li>Přesazování: volíte nádobu od záhonu po mělkou bonsajovou misku a zkracujete kořeny.</li>
+        <li>Péče během roku: zálivka, hnojení, plevel a mech – čas běží po dnech až do 90 let stromu.</li>
+        <li>Sbírka a výstava: hotové stromy uložíte, vystavíte a ostatní hráči je ohodnotí hvězdičkami.</li>
+      </ul>
+      <h2>Druhy stromů</h2>
+      <p>Borovice lesní, modřín opadavý, habr obecný, buk lesní, dub letní, bříza bělokorá a javor babyka – každý druh roste a reaguje jinak.</p>
+      <p>Hra je zdarma, bez instalace a běží na počítači i v mobilu. Česky, anglicky a německy.</p>
+    </section>
   </div>
 </div>
 <div id="askSave" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="askSaveTitle">

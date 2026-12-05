@@ -3,7 +3,7 @@
 // v supabase/migrations. Paměťový backend (?online=demo) slouží k vyzkoušení rozhraní bez serveru.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Action } from './sim/types';
-import { _t, LANG } from './i18n';
+import { _t, LANG, LANG_PATHS } from './i18n';
 
 declare const __SUPABASE_URL__: string;
 declare const __SUPABASE_ANON_KEY__: string;
@@ -141,7 +141,8 @@ function supabaseBackend(url: string, key: string): Backend {
     id: String(r.id), name: String(r.name), species: String(r.species), seed: Number(r.seed), rules: Number(r.rules), day: Number(r.day),
     actions: (r.actions as Action[]) ?? [], thumb: (r.thumb as string | null) ?? null, height: Number(r.height), savedAt: String(r.saved_at), exhibitedAt: (r.exhibited_at as string | null) ?? null,
   });
-  const here = () => location.origin + location.pathname;
+  // návrat z e-mailu vždy do kořene webu (jazykové adresy /en/, /de/ by musely být zvlášť povolené v Supabase)
+  const here = () => (LANG_PATHS ? location.origin + '/' : location.origin + location.pathname);
   return {
     kind: 'supabase',
     async probe() {

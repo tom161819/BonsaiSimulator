@@ -17,6 +17,11 @@ const KEY = 'bonsai-lang';
 function detect(): Lang {
   const ok = (x: unknown): x is Lang => x === 'cs' || x === 'en' || x === 'de';
   if (typeof window === 'undefined' || typeof document === 'undefined') return 'cs'; // Node (testy, skripty)
+  // jazyková adresa (bonsaier.com/en/, /de/) má přednost: odkaz z vyhledávače otevře hru v jazyce stránky
+  try {
+    const m = LANG_PATHS ? /^\/(en|de)\//.exec(location.pathname) : null;
+    if (m && !new URLSearchParams(location.search).get('lang')) { try { localStorage.setItem(KEY, m[1]); } catch { /* bez uložení */ } return m[1] as Lang; }
+  } catch { /* bez adresy (Node) */ }
   try {
     const q = new URLSearchParams(location.search).get('lang');
     if (ok(q)) { try { localStorage.setItem(KEY, q); } catch { /* bez uložení */ } return q; }
@@ -33,7 +38,19 @@ function detect(): Lang {
   } catch { return 'cs'; }
 }
 
-export const LANG: Lang = detect();
+/** web s jazykovými adresami (/en/, /de/; čeština v kořeni) – značku do stránky vkládá sestavení pro web */
+export const LANG_PATHS = (() => { try { return !!document.querySelector('meta[name="bonsai-lang-paths"]'); } catch { return false; } })();
+/** Kořen webu je česká stránka: vyhledávací roboti na ní dostanou češtinu, návštěvník s jiným jazykem je přesměrován
+ *  na svou jazykovou adresu (dotaz i kotva v adrese zůstanou – např. návrat z potvrzovacího e-mailu). */
+function routed(l: Lang): Lang {
+  try {
+    if (!LANG_PATHS || !/^\/(index\.html)?$/.test(location.pathname) || new URLSearchParams(location.search).get('lang')) return l;
+    if (/bot|crawl|spider|slurp|lighthouse|inspection/i.test(navigator.userAgent)) return 'cs';
+    if (l !== 'cs') location.replace(`/${l}/` + location.search + location.hash);
+  } catch { /* bez adresy */ }
+  return l;
+}
+export const LANG: Lang = routed(detect());
 export const LOCALE = LANGS.find((l) => l.id === LANG)!.locale;
 /** desetinný oddělovač pro ručně formátovaná čísla (toFixed) */
 export const DEC = LANG === 'en' ? '.' : ',';
@@ -53,7 +70,7 @@ export function setLang(l: Lang, extra = '') {
   try { localStorage.setItem(KEY, l); } catch { /* bez uložení */ }
   const u = new URL(location.href);
   u.searchParams.delete('lang');
-  location.href = u.pathname + (u.search ? u.search : '') + extra;
+  location.href = (LANG_PATHS ? (l === 'cs' ? '/' : `/${l}/`) : u.pathname) + (u.search ? u.search : '') + extra;
 }
 
 /** Den a měsíc ve zvoleném jazyce („20. června“, „20 June“, „20. Juni“). */
