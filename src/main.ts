@@ -1948,6 +1948,7 @@ function wireCheck(frac = 1) {
   floating: () => view.floating,
   camera: (phi: number, dist: number, ty: number, theta = 0) => { view.auto = false; view.phi = phi; view.dist = dist; view.theta = theta; view.target.set(0, ty, 0); },
   state: () => tl.state,
+  potMeshes: () => view.potMeshes(),
   pivot: () => pivot,
   jointInfo: () => [...view.jointInfo.entries()].map(([id, v]) => ({ id, ...v })),
   focus: (id: number, distR = 9) => view.focusShoot(id, distR),

@@ -1423,7 +1423,7 @@ export class TreeView {
         ? new THREE.MeshStandardMaterial({ color: 0xb4bf98, map: this.mossPhoto.d, normalMap: this.mossPhoto.n, normalScale: new THREE.Vector2(1.4, 1.4), alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.2 })
         : new THREE.MeshStandardMaterial({ color: 0x4a6628, alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.15 });
       tileCm = 9;
-      const g = discGeo(ha + body(1) - t * 0.95, hb + body(1) - t * 0.95);
+      const g = discGeo(ha + body(1) - t * 0.98, hb + body(1) - t * 0.98);
       // Polštářky mechu rostou ze substrátu: spodek kopíruje zrnitý povrch (stejná výšková mapa jako substrát),
       // tloušťka roste od nuly na okraji ostrůvku k vrcholu uprostřed; s pokryvností se ostrůvky zvětšují i zvyšují.
       {
@@ -1433,6 +1433,7 @@ export class TreeView {
           const fx = clamp(u * N - 0.5, 0, N - 1.001), fy = clamp(v * N - 0.5, 0, N - 1.001), ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
           return (f[iy * N + ix] * (1 - ax) + f[iy * N + ix + 1] * ax) * (1 - ay) + (f[(iy + 1) * N + ix] * (1 - ax) + f[(iy + 1) * N + ix + 1] * ax) * ay;
         };
+        const ring = Math.round(160 * dense + 24) + 1; // počet vrcholů jednoho prstence sítě (viz discGeo)
         const tall = 0.14 + 0.42 * Math.min(1, 0.2 + moss * 1.1); // mladý mech je nízký, starý koberec až ~5 mm
         for (let q = 0; q < pos.count; q++) {
           const x = pos.getX(q), z = pos.getZ(q);
@@ -1440,7 +1441,10 @@ export class TreeView {
           const k = smooth(clamp(inside / 0.08, 0, 1)); // 0 na okraji ostrůvku, 1 uvnitř
           const ground = hill(x, z) + (soilH ? soilH(x / TILE, z / TILE) * 0.5 - 0.25 : 0);
           const lump = mossH ? (mossH(x / 9, z / 9) - 0.45) * 0.3 * k : 0;
-          pos.setY(q, ground + k * tall + lump + (inside <= 0 ? -0.12 : 0.015));
+          // poslední prstenec u stěny misky tvoří lem dolů k substrátu – jinak je při pohledu zboku pod okraj
+          // mechu vidět proužek substrátu
+          const edge = q >= pos.count - ring;
+          pos.setY(q, edge ? ground - 0.3 : ground + k * tall + lump + (inside <= 0 ? -0.12 : 0.015));
         }
         pos.needsUpdate = true;
         g.computeVertexNormals();
@@ -2762,6 +2766,16 @@ export class TreeView {
     return res;
   }
 
+  /** Pro zkoušky: sítě nádoby (stěna, substrát, mech) – největší x a výška vrcholů u něj. */
+  potMeshes() {
+    return this.potGroup.children.map((c) => {
+      const m = c as THREE.Mesh, p = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+      let mx = -1e9; for (let q = 0; q < p.count; q++) mx = Math.max(mx, p.getX(q));
+      let y0 = 1e9, y1 = -1e9; for (let q = 0; q < p.count; q++) if (p.getX(q) > mx - 0.05) { y0 = Math.min(y0, p.getY(q)); y1 = Math.max(y1, p.getY(q)); }
+      const mat = m.material as THREE.MeshStandardMaterial;
+      return { n: p.count, maxX: +mx.toFixed(2), y0: +y0.toFixed(2), y1: +y1.toFixed(2), alpha: !!mat.alphaMap, disp: !!mat.displacementMap, px: m.position.x, sx: m.scale.x };
+    });
+  }
   /** Je pod kurzorem mech? (pro pinzetu) */
   pickMoss(x: number, y: number): boolean {
     if (!this.mossMesh || !this.mossField) return false;
