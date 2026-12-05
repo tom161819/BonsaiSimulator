@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { Timeline } from '../src/sim/timeline';
 import { splitShoot, wholeBranch } from '../src/sim/actions';
-import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, wireBiting, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
+import { YEAR, radiusOf, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, wireBiting, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
 import type { Action, State, Vec3 } from '../src/sim/types';
 import samples from '../src/samples.json';
 import { SPECIES_ORDER } from '../src/sim/species';
@@ -1116,6 +1116,19 @@ test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a 
     assert.equal(b.alive, b.n, `den ${doy}: ve v26 žádná neuschla (${b.alive}/${b.n})`);
     assert.ok(b.grew >= b.n * 0.75, `den ${doy}: a většina do příštího léta obrazila (${b.grew}/${b.n})`);
   }
+});
+
+test('v30: strom v malé nádobě sílí o tenký letokruh ročně – víc než ve v29, ale ne skokem', () => {
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't2', prune: 0 }, { day: 4 * YEAR, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * YEAR); const d0 = 2 * radiusOf(tl.state.shoots[0]);
+    tl.seek(14 * YEAR); return { d0, d1: 2 * radiusOf(tl.state.shoots[0]), alive: !tl.state.shoots[0].dead };
+  };
+  const a = run(29), b = run(30);
+  assert.ok(a.alive && b.alive, 'strom žije');
+  const ga = a.d1 - a.d0, gb = b.d1 - b.d0;
+  assert.ok(gb > ga + 0.04, `ve v30 tenký kmen za 10 let přibere aspoň o 0,4 mm víc (${(gb * 10).toFixed(1)} mm proti ${(ga * 10).toFixed(1)} mm)`);
+  assert.ok(gb < ga + 0.9, `ale ne o víc než 9 mm (${(gb * 10).toFixed(1)} mm proti ${(ga * 10).toFixed(1)} mm)`);
 });
 
 test('v29: jizva po zarostlém drátu se s tloustnutím větve (ve volné půdě) zahojí, ve v28 zůstává', () => {

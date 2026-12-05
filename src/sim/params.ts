@@ -138,6 +138,8 @@ export const P = {
   sagK: 0.02, // stupně za rok ≈ sagK · olistění větve · vodorovnost / průřez
   sagMaxPerYear: 2.5,
   sagShaped27: 0.06, // v27: dřevo, které drží tvar z drátu, se pod tíhou prověšuje jen z této části
+  ring30: 0.05, // v30: nejmenší roční přírůstek poloměru velmi silného dřeva (cm) – letokruh, který naroste i při malé koruně
+  ringHalf30: 0.3, // v30: poloměr (cm), při kterém je ten přírůstek čtvrtinový (tenké větvičky skoro nesílí)
   scarHeal29: 2.2, // v29: jizva po drátu zmizí, když průřez větve od sundání drátu vzroste na tento násobek
   scarDeepOver29: 0.35, // v29: o kolik musí větev přerůst mez zarůstání, aby byla rýha nejhlubší
   sagAll27: 0.5, // v27: a všechno dřevo se prověšuje a napřimuje jen z poloviny
@@ -167,7 +169,7 @@ export const POT: Record<PotType, { name: string; growth: number; needle: number
 };
 /** Účinnost stanoviště v původních pravidlech (v1): miska strom živila výrazně hůř. */
 export const POT_GROWTH_V1: Record<PotType, number> = { ground: 1.0, training: 0.85, bonsai: 0.5 };
-export const RULES_LATEST = 29;
+export const RULES_LATEST = 30;
 
 /** Katalog nádob. Velikost se sama nemění – nádobu volí pěstitel při přesazení.
  *  Objem v litrech určuje, kolik kořenů se vejde (P.rootPerLiter); rozměry v cm slouží vykreslení:

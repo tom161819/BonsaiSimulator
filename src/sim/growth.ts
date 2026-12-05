@@ -791,6 +791,7 @@ export function step(s: State) {
     } else if (s.pot !== 'ground') s.roots += P.rootGrowth * s.shoots[0].fol * season * Math.max(0, 1 - s.roots / (s.potCap * P.rootMaxFill));
     s.stress *= 1 - P.stressDecay * season;
   }
+  const ring30k = cambium ? (thick9(s) * dG) / (P.cambiumEndGdd - P.cambiumStartGdd) : 0;
   const setRate = cambium ? dG / (P.cambiumEndGdd - P.cambiumStartGdd) : 0;
 
   for (let i = 0, n = s.shoots.length; i < n; i++) {
@@ -825,6 +826,12 @@ export function step(s: State) {
       if (e >= 1 || sh.bornYear < year) { sh.len = sh.targetLen; sh.elong = false; }
     }
     if (cambium) sh.area += kArea * sh.fol;
+    if (cambium && s.rules >= 30 && sh.fol > 0) {
+      // v30: živé dřevo s olistěním přiroste každý rok aspoň o tenký letokruh, i když je koruna držená malá;
+      // silnější dřevo o víc než tenké větvičky, v přerostlé nádobě méně
+      const r = Math.sqrt(sh.area / Math.PI);
+      sh.area += 6.2832 * r * P.ring30 * (r / (r + P.ringHalf30)) ** 2 * ring30k;
+    }
     if (leafy && sh.shadedYear === year && s.rules >= 10 && sh.needleLive > 0 && doy < sp.colorDoy) sh.needleLive = Math.max(0, sh.needleLive - 1 / P.shadeDropDays10);
     if (leafy) {
       // opad listí: celé olistění, u buku, habru a dubu část suchých listů zůstává do jara

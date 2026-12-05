@@ -457,3 +457,5 @@ a prověšuje se jen ze 6 %.
 
 **Pravidla v29 – jizva po drátu se hojí.** Po sundání zarostlého drátu si větev zapamatuje svůj průřez. Rýha je mělčí úměrně tomu, o kolik větev od té doby ztloustla, a když průřez vzroste na 2,2násobek, zmizí úplně. Čím déle drát zarůstal (až 35 % nad mez zarůstání), tím je rýha na začátku hlubší.
 
+**Pravidla v30 – nejmenší letokruh.** Tloustnutí se dosud řídilo jen množstvím olistění, takže strom držený malý skoro nesílil. Nově každé živé dřevo s olistěním přiroste ročně aspoň o tenký letokruh: centimetrový kmen asi o 0,4 mm průměru, tenké větvičky skoro vůbec (přírůstek klesá s druhou mocninou tloušťky); v přerostlé nádobě méně.
+
