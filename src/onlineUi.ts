@@ -3,6 +3,7 @@
 import { czError, type Backend, type Exhibit, type OnlineUser } from './online';
 import type { Action } from './sim/types';
 import { _t, _tf, DEC } from './i18n';
+import { setupStats } from './statsUi';
 
 export interface OnlineDeps {
   flash(msg: string): void;
@@ -118,13 +119,22 @@ export function initOnline(initial: Backend | null, deps: OnlineDeps) {
       ex.onclick = () => openExpo();
       out.onclick = async () => { try { await backend!.signOut(); } catch (e) { deps.flash(czError(e)); } };
       if ($('expo').hidden) row.append(ex);
+      if (adminOf === u.id) { const sb = el('button', '', _t("Statistiky")); sb.title = _t("Návštěvnost webu (vidí jen správce)"); sb.onclick = () => { deps.pause(); statsUi.open(); }; row.append(sb); }
       row.append(out);
       c.appendChild(row);
     }
   }
+  /** účet, u kterého je ověřené, že je správce (tlačítko Statistiky) */
+  let adminOf: string | null = null, adminAsked: string | null = null;
+  const statsUi = setupStats(() => backend, deps.speciesName);
   async function refreshStats() {
     const u = backend?.user();
+    if (!u) { adminOf = adminAsked = null; statsUi.close(); }
     if (!backend || !u) return;
+    if (adminAsked !== u.id) {
+      adminAsked = u.id;
+      void backend.isAdmin().then((ok) => { if (ok && backend?.user()?.id === u.id) { adminOf = u.id; renderUserCards(); } });
+    }
     try { statsCache = { uid: u.id, at: Date.now(), v: await backend.stats(u.id) }; } catch { /* zůstanou tečky */ }
     renderUserCards();
   }

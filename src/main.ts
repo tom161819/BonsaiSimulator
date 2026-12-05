@@ -1701,6 +1701,7 @@ for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
     const go = () => {
       try { sessionStorage.setItem('bonsai-played', '1'); } catch { /* bez úložiště */ }
       land.classList.add('out');
+      online?.track('play');
       setTimeout(() => { land.hidden = true; }, 360);
     };
     $('landPlay').onclick = go;
@@ -1860,6 +1861,7 @@ $('pasteTree').onclick = () => { void openTransfer('load'); };
 void xferMode;
 // server musí být dosažitelný (stránka vložená např. na claude.ai ho může mít zakázaný); jinak hra běží bez online části
 online?.probe().then((ok) => {
+  if (ok) online?.track('visit');
   if (ok || !online) return;
   online = null;
   onlineUi.disable();
@@ -2195,6 +2197,7 @@ function renderChooser() {
       if (!fresh && Date.now() - armed > 10000) { armed = Date.now(); btn.textContent = _t("Nahradit rozpracovaný strom?"); return; }
       lastLogKey = '';
       tl = new Timeline(Math.floor(Math.random() * 1e9), [], RULES_LATEST, id);
+      online?.track('plant', id);
       // jiná nádoba než sadbovací kelímek: volba při výsevu nic nestojí (zásah hned první den)
       if (potSel.value && potSel.value !== START_POT) { const pot = potById(potSel.value); tl.act({ type: 'repot', pot: pot.type, potId: pot.id, prune: 0, label: _tf("Zaseto: {0}", pot.name) }); }
       $<HTMLSelectElement>('rules').value = String(tl.rules);
