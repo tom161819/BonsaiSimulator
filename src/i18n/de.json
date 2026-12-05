@@ -168,7 +168,6 @@
  "Kód je neúplný nebo poškozený – zkopírujte ho znovu celý.": "Der Code ist unvollständig oder beschädigt – kopieren Sie ihn erneut vollständig.",
  "Kód je označený – zkopírujte ho klávesami Ctrl+C (na Macu ⌘C).": "Der Code ist markiert – kopieren Sie ihn mit Ctrl+C (auf dem Mac ⌘C).",
  "Kód obsahuje {0} {1} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.": "Der Code enthält {0} {1} aus der Sammlung in diesem Browser. Kopieren Sie ihn, öffnen Sie bonsaier.com, melden Sie sich an und wählen Sie in der Sammlung „Sammlung aus Code importieren“. Die Vorschaubilder werden dort neu erstellt.",
- "Kód obsahuje semínko a všechny zásahy. Hodí se pro nahlášení chyby nebo přenos stromu jinam (Importovat sbírku z kódu).": "Der Code enthält den Samen und alle Eingriffe. Praktisch, um einen Fehler zu melden oder den Baum zu übertragen (Sammlung aus Code importieren).",
  "Kolečko přibližuje a oddaluje": "Mausrad zoomt hinein und heraus",
  "Kolik koruny strom má vůči tomu, co uživí jeho kořeny. Pod 100 % strom korunu dohání a silně obráží; zásoby ukazují, kolik síly na to má.": "Wie viel Krone der Baum im Verhältnis zu dem hat, was seine Wurzeln versorgen können. Unter 100 % holt der Baum auf und treibt stark aus; die Reserven zeigen, wie viel Kraft er dafür hat.",
  "Kontejner 10 l": "Container 10 l",
@@ -755,5 +754,12 @@
  "Žádnou není potřeba zaštipovat.": "Keine muss eingekürzt werden.",
  "Žalud klíčí pod zemí, dělohy zůstávají v něm. První rok se nic nestříhá.": "Die Eichel keimt unter der Erde, die Keimblätter bleiben darin. Im ersten Jahr wird nichts geschnitten.",
  "Živé výhony": "Lebende Triebe",
- "Žula": "Granit"
+ "Žula": "Granit",
+ "Načíst strom z kódu": "Baum aus Code laden",
+ "Vložte kód stromu (vytvořený tlačítkem „Zkopírovat strom jako kód“) a potvrďte. Strom se otevře místo rozpracovaného stromu – ten si předtím případně uložte do sbírky.": "Fügen Sie einen Baum-Code ein (erstellt mit „Baum als Code kopieren“) und bestätigen Sie. Der Baum wird anstelle des aktuellen Baums geöffnet – speichern Sie diesen vorher gegebenenfalls in der Sammlung.",
+ "Strom „{0}“ načten z kódu.": "Baum „{0}“ aus Code geladen.",
+ "Načtení se nepovedlo: {0}": "Laden fehlgeschlagen: {0}",
+ "Otevřít strom": "Baum öffnen",
+ "Otevře strom z vloženého kódu místo rozpracovaného stromu.": "Öffnet einen Baum aus eingefügtem Code anstelle des aktuellen Baums.",
+ "Kód obsahuje semínko a všechny zásahy. Hodí se pro nahlášení chyby nebo přenos stromu jinam.": "Der Code enthält den Samen und alle Eingriffe. Nützlich für Fehlermeldungen oder zum Übertragen des Baums."
 }

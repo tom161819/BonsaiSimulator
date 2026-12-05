@@ -2,7 +2,7 @@
 
 import { Timeline } from './sim/timeline';
 import { TreeView, Pick, wireGauge } from './render/view';
-import { GLAZES, P, POT, POTS, POT_FAMILIES, POT_VOLUMES, MAX_YEARS, RULES_LATEST, START_POT, WEEDS, familyOf, potById, potOf } from './sim/params';
+import { GLAZES, P, POT, POTS, POT_FAMILIES, POT_VOLUMES, RULES_LATEST, START_POT, WEEDS, familyOf, potById, potOf } from './sim/params';
 import type { PotSpec } from './sim/params';
 import { createPicker, uiZoom } from './picker';
 import { createBackend, czError, shrinkThumb, type CloudTree } from './online';
@@ -384,13 +384,24 @@ function describe(p: Pick): Described | null {
 
 const slider = $<HTMLInputElement>('slider');
 
+/** Časová osa: do 30 let ukazuje jen prvních 30 let (jemnější posuv); jakmile strom 30 let dosáhne, natáhne se na celý rozsah. */
+const AXIS_SHORT = 30;
+let axisEnd = 0, axisFor: Timeline | null = null;
+function axisWanted(): number {
+  const short = AXIS_SHORT * YEAR - 1;
+  if (short >= tl.maxDay) return tl.maxDay;
+  if (axisFor === tl && axisEnd === tl.maxDay) return tl.maxDay; // jednou natažená osa se u téhož stromu nevrací
+  return tl.day >= short || tl.actions.some((a) => a.day >= short) ? tl.maxDay : short;
+}
 function buildTrack() {
-  slider.min = String(tl.minDay); slider.max = String(tl.maxDay); slider.step = '1';
+  axisEnd = axisWanted(); axisFor = tl;
+  slider.min = String(tl.minDay); slider.max = String(axisEnd); slider.step = '1';
   const years = $('years');
   years.innerHTML = '';
-  const span = tl.maxDay - tl.minDay;
-  const stepY = MAX_YEARS > 40 ? 10 : 5; // popisky osy po 10 letech (1., 10., 20. … rok)
-  for (let y = 1; y <= MAX_YEARS - 2; y += y === 1 ? stepY - 1 : stepY) {
+  const span = axisEnd - tl.minDay;
+  const nY = Math.round((axisEnd + 1) / YEAR);
+  const stepY = nY > 40 ? 10 : 5; // popisky osy po 5 nebo 10 letech (1., 10., 20. … rok)
+  for (let y = 1; y <= nY - 2; y += y === 1 ? stepY - 1 : stepY) {
     const el = document.createElement('span');
     el.textContent = _tf("{0}. rok", y);
     el.style.left = `${(((y - 1) * YEAR + 180 - tl.minDay) / span) * 100}%`;
@@ -403,7 +414,7 @@ function refreshLog() {
   log.innerHTML = '';
   const marks = $('marks');
   marks.innerHTML = '';
-  const span = tl.maxDay - tl.minDay;
+  const span = axisEnd - tl.minDay;
   if (!tl.actions.length) {
     const li = document.createElement('li');
     li.className = 'empty';
@@ -431,6 +442,7 @@ function refreshLog() {
 let lastLogKey = '';
 function refresh() {
   const s = tl.state;
+  if (axisFor !== tl || axisEnd !== axisWanted()) { buildTrack(); lastLogKey = ''; }
   view.setState(s);
   setHover(null);
   const st = stats(s);
@@ -1489,7 +1501,7 @@ async function renderShelf() {
 
 // ---- náhledy stromů: verze pohledu (v2 = úzký objektiv z úrovně misky, sedí se stojanem ve sbírce).
 // Starší náhledy se ze záznamu stromu přefotí a uloží; značka verze je parametr v adrese obrázku (data:image/…;v=2;…).
-const THUMB_V = 5; // 3: nové jehličí borovice, listy a kůra břízy; 4: portréty až s načtenými texturami; 5: kůra modřínu
+const THUMB_V = 6; // 3: nové jehličí borovice, listy a kůra břízy; 4: portréty až s načtenými texturami; 5: kůra modřínu
 const thumbCurrent = (u: string | null | undefined) => !!u && u.startsWith('data:') && u.slice(0, 40).includes(`;v=${THUMB_V};`);
 /** úhel pohledu, ze kterého je portrét vyfocený (parametr ;th= v adrese obrázku), nebo null */
 const thumbTheta = (u: string | null | undefined) => { const m = u?.slice(0, 90).match(/;th=(-?\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
@@ -1766,14 +1778,15 @@ async function decodeShelf(code: string): Promise<TreeRecord[]> {
   if (!list.length) throw new Error(_t("V kódu nejsou žádné stromy."));
   return list.slice(0, 200);
 }
-let xferMode: 'export' | 'import' = 'export';
-async function openTransfer(mode: 'export' | 'import') {
+let xferMode: 'export' | 'import' | 'load' = 'export';
+async function openTransfer(mode: 'export' | 'import' | 'load') {
   xferMode = mode;
   playing = false;
   const area = $<HTMLTextAreaElement>('xferCode'), msg = $('xferMsg');
   msg.textContent = ''; msg.className = 'hint';
   $('xferCopy').hidden = mode !== 'export';
   $('xferImport').hidden = mode !== 'import';
+  $('xferLoad').hidden = mode !== 'load';
   area.readOnly = mode === 'export';
   $('xferDlg').hidden = false;
   if (mode === 'export') {
@@ -1783,6 +1796,10 @@ async function openTransfer(mode: 'export' | 'import') {
     area.value = code;
     $('xferText').textContent = _tf("Kód obsahuje {0} {1} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.", n, n === 1 ? _t("strom") : n < 5 ? _t("stromy") : _t("stromů"));
     area.focus(); area.select();
+  } else if (mode === 'load') {
+    $('xferTitle').textContent = _t("Načíst strom z kódu");
+    $('xferText').textContent = _t("Vložte kód stromu (vytvořený tlačítkem „Zkopírovat strom jako kód“) a potvrďte. Strom se otevře místo rozpracovaného stromu – ten si předtím případně uložte do sbírky.");
+    area.value = ''; area.placeholder = 'BONSAI-SBIRKA-1:…'; area.focus();
   } else {
     $('xferTitle').textContent = _t("Importovat sbírku do účtu");
     $('xferText').textContent = _t("Vložte kód sbírky (vytvořený tlačítkem „Přenést sbírku na web“) a potvrďte. Stromy se uloží do vašeho účtu; stromy, které už v účtu jsou, se přeskočí.");
@@ -1827,6 +1844,19 @@ $('xferImport').onclick = async () => {
   } catch (e) { msg.textContent = _tf("Import se nepovedl: {0}", czError(e)); msg.className = 'hint bad'; }
   btn.disabled = false;
 };
+$('xferLoad').onclick = async () => {
+  const msg = $('xferMsg');
+  msg.className = 'hint';
+  try {
+    const t = (await decodeShelf($<HTMLTextAreaElement>('xferCode').value))[0];
+    playing = false; lastLogKey = '';
+    start({ seed: t.seed, actions: t.actions, day: t.day, rules: t.rules, species: t.species as Save['species'] });
+    buildTrack(); persist();
+    $('xferDlg').hidden = true; $('settings').hidden = true;
+    flash(_tf("Strom „{0}“ načten z kódu.", t.name));
+  } catch (e) { msg.textContent = _tf("Načtení se nepovedlo: {0}", czError(e)); msg.className = 'hint bad'; }
+};
+$('pasteTree').onclick = () => { void openTransfer('load'); };
 void xferMode;
 // server musí být dosažitelný (stránka vložená např. na claude.ai ho může mít zakázaný); jinak hra běží bez online části
 online?.probe().then((ok) => {

@@ -168,7 +168,6 @@
  "Kód je neúplný nebo poškozený – zkopírujte ho znovu celý.": "The code is incomplete or damaged – copy the whole code again.",
  "Kód je označený – zkopírujte ho klávesami Ctrl+C (na Macu ⌘C).": "The code is selected – copy it with Ctrl+C (⌘C on a Mac).",
  "Kód obsahuje {0} {1} ze sbírky v tomto prohlížeči. Zkopírujte ho, otevřete bonsaier.com, přihlaste se a ve Sbírce zvolte „Importovat sbírku z kódu“. Náhledy se tam vyfotí znovu.": "The code contains {0} {1} from the collection in this browser. Copy it, open bonsaier.com, log in and in Collection choose “Import collection from code”. The thumbnails will be re-taken there.",
- "Kód obsahuje semínko a všechny zásahy. Hodí se pro nahlášení chyby nebo přenos stromu jinam (Importovat sbírku z kódu).": "The code holds the seed and every action. Useful for reporting a problem or moving the tree elsewhere (Import collection from code).",
  "Kolečko přibližuje a oddaluje": "Scroll wheel zooms in and out",
  "Kolik koruny strom má vůči tomu, co uživí jeho kořeny. Pod 100 % strom korunu dohání a silně obráží; zásoby ukazují, kolik síly na to má.": "How much crown the tree has relative to what its roots can support. Below 100% the tree is catching up and regrows strongly; reserves show how much strength it has for that.",
  "Kontejner 10 l": "Container 10 l",
@@ -755,5 +754,12 @@
  "Žádnou není potřeba zaštipovat.": "None need pinching.",
  "Žalud klíčí pod zemí, dělohy zůstávají v něm. První rok se nic nestříhá.": "The acorn germinates underground; the cotyledons stay inside it. No pruning in the first year.",
  "Živé výhony": "Live shoots",
- "Žula": "Granite"
+ "Žula": "Granite",
+ "Načíst strom z kódu": "Load tree from code",
+ "Vložte kód stromu (vytvořený tlačítkem „Zkopírovat strom jako kód“) a potvrďte. Strom se otevře místo rozpracovaného stromu – ten si předtím případně uložte do sbírky.": "Paste a tree code (created with “Copy tree as code”) and confirm. The tree opens in place of the tree in progress – save that one to your collection first if you want to keep it.",
+ "Strom „{0}“ načten z kódu.": "Tree “{0}” loaded from code.",
+ "Načtení se nepovedlo: {0}": "Loading failed: {0}",
+ "Otevřít strom": "Open tree",
+ "Otevře strom z vloženého kódu místo rozpracovaného stromu.": "Opens a tree from a pasted code in place of the tree in progress.",
+ "Kód obsahuje semínko a všechny zásahy. Hodí se pro nahlášení chyby nebo přenos stromu jinam.": "The code contains the seed and all interventions. Useful for reporting a bug or moving the tree elsewhere."
 }
