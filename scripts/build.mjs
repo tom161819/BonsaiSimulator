@@ -17,9 +17,10 @@ const opts = {
 console.log(sbUrl ? `online: ${sbUrl}` : 'online: vypnuto (stromy jen v prohlížeči)');
 mkdirSync('dist', { recursive: true });
 cpSync('assets/tex', 'dist/tex', { recursive: true, filter: (f) => !f.endsWith('.md') });
+cpSync('assets/icon', 'dist', { recursive: true }); // ikona webu (favicon) do kořene
 const page = readFileSync('src/page.html', 'utf8');
 writeFileSync('dist/artifact.html', page);
-writeFileSync('dist/index.html', `<!doctype html>\n<html lang="cs">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<style>body{margin:0}[hidden]{display:none!important}</style>\n</head>\n<body>\n${page}</body>\n</html>\n`);
+writeFileSync('dist/index.html', `<!doctype html>\n<html lang="cs">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="description" content="Bonsai Simulator – vypěstujte si bonsaj od semínka: stříhání, drátování, přesazování a roky růstu ve 3D přímo v prohlížeči. Zdarma, česky, anglicky a německy.">\n<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">\n<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<meta property="og:title" content="Bonsai Simulator">\n<meta property="og:description" content="Vypěstujte si bonsaj od semínka – stříhání, drátování, přesazování a roky růstu ve 3D.">\n<meta property="og:image" content="https://bonsaier.com/icon-512.png">\n<meta name="theme-color" content="#2f4933">\n<style>body{margin:0}[hidden]{display:none!important}</style>\n</head>\n<body>\n${page}</body>\n</html>\n`);
 if (serve) {
   const ctx = await context(opts);
   await ctx.watch();

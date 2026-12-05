@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { Timeline } from '../src/sim/timeline';
 import { splitShoot, wholeBranch } from '../src/sim/actions';
-import { YEAR, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, wireBiting, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
+import { YEAR, radiusOf, bendLimit, breakRisk, computeFrames, mossCover, potExhaust, potStatus, weedLoad, wireBiting, cross, norm, rootFill, rotate, shootPoint, stats } from '../src/sim/util';
 import type { Action, State, Vec3 } from '../src/sim/types';
 import samples from '../src/samples.json';
 import { SPECIES_ORDER } from '../src/sim/species';
@@ -1116,6 +1116,65 @@ test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a 
     assert.equal(b.alive, b.n, `den ${doy}: ve v26 žádná neuschla (${b.alive}/${b.n})`);
     assert.ok(b.grew >= b.n * 0.75, `den ${doy}: a většina do příštího léta obrazila (${b.grew}/${b.n})`);
   }
+});
+
+test('v31: přesazení modřínu v době růstu se zkrácením kořenů o 30 % strom přežije (ve v30 ne), 70 % ne', () => {
+  const run = (rules: number, prune: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't2', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * YEAR + 150);
+    tl.act({ type: 'repot', pot: 'training', potId: 't2', prune });
+    return tl.state.stage;
+  };
+  assert.equal(run(30, 0.3), 'dead', 've v30 takový zásah modřín nepřežil');
+  assert.notEqual(run(31, 0.3), 'dead', 've v31 ho přežije');
+  assert.equal(run(31, 0.7), 'dead', 'drastický zásah v nejhorší době nepřežije ani ve v31');
+});
+
+test('v30: strom v malé nádobě sílí o tenký letokruh ročně – víc než ve v29, ale ne skokem', () => {
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't2', prune: 0 }, { day: 4 * YEAR, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * YEAR); const d0 = 2 * radiusOf(tl.state.shoots[0]);
+    tl.seek(14 * YEAR); return { d0, d1: 2 * radiusOf(tl.state.shoots[0]), alive: !tl.state.shoots[0].dead };
+  };
+  const a = run(29), b = run(30);
+  assert.ok(a.alive && b.alive, 'strom žije');
+  const ga = a.d1 - a.d0, gb = b.d1 - b.d0;
+  assert.ok(gb > ga + 0.04, `ve v30 tenký kmen za 10 let přibere aspoň o 0,4 mm víc (${(gb * 10).toFixed(1)} mm proti ${(ga * 10).toFixed(1)} mm)`);
+  assert.ok(gb < ga + 0.9, `ale ne o víc než 9 mm (${(gb * 10).toFixed(1)} mm proti ${(ga * 10).toFixed(1)} mm)`);
+});
+
+test('v29: jizva po zarostlém drátu se s tloustnutím větve (ve volné půdě) zahojí, ve v28 zůstává', () => {
+  const run = (rules: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'ground', potId: 'ground', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'birch');
+    tl.seek(3 * YEAR + 20);
+    const br = tl.state.shoots.filter((q) => !q.dead && q.order === 1 && !q.elong && q.len > 10).sort((a, b) => b.len - a.len)[0];
+    tl.act({ type: 'wire', shoot: br.id, axis: norm(cross(br.dir, [0, 1, 0])), angle: 0.2 });
+    tl.seek(6 * YEAR + 20);
+    const scarred = tl.state.shoots.filter((q) => q.scar && q.wire).length;
+    tl.act({ type: 'unwireAll' });
+    tl.seek(6 * YEAR + 40);
+    const after = tl.state.shoots.filter((q) => q.scar && !q.dead);
+    const noted = after.filter((q) => q.scarArea !== undefined).length;
+    tl.seek(10 * YEAR);
+    return { scarred, after: after.length, noted, late: tl.state.shoots.filter((q) => q.scar && !q.dead).length };
+  };
+  const a = run(28), b = run(29);
+  assert.ok(a.scarred > 0 && b.scarred > 0, 'drát za tři roky zarostl');
+  assert.ok(a.late >= a.after && a.after > 0, 've v28 jizva zůstává');
+  assert.ok(b.noted === b.after && b.after > 0, 've v29 si větev po sundání drátu zapamatuje průřez');
+  assert.ok(b.late < b.after, `ve v29 se jizvy časem zahojí (${b.late} z ${b.after})`);
+});
+
+test('v28: v roce přesazení plevel nenalétne, další rok ano', () => {
+  const run = (rules: number) => {
+    const tl = new Timeline(4, [{ day: 2 * YEAR + 60, type: 'repot', pot: 'bonsai', potId: 'b-oval-2.5', prune: 0 }], rules, 'maple');
+    tl.seek(2 * YEAR + 300); const first = (tl.state.weeds ?? []).length;
+    tl.seek(3 * YEAR + 300); return { first, next: (tl.state.weeds ?? []).length };
+  };
+  const a = run(27), b = run(28);
+  assert.ok(a.first > 0, 've v27 plevel roste už v roce přesazení');
+  assert.equal(b.first, 0, 've v28 je rok přesazení bez plevele');
+  assert.ok(b.next > 0, 'další rok už plevel nalétne');
 });
 
 test('v27: větev vydrátovaná na víc úseků se po zafixování a sundání drátu naklání mnohem méně než ve v26', () => {

@@ -176,7 +176,7 @@ function patchTexture(): THREE.DataTexture {
 const larchRough = (age: number, sh: Shoot) => smooth((age - 4) / 9) * smooth((2 * radiusOf(sh) - 0.8) / 2.4);
 const birchWhite = (age: number, sh: Shoot) => smooth((age - 4) / 7) * smooth((2 * radiusOf(sh) - 1.5) / 3.5);
 
-/** Mladá větvička: jemné podélné rýhování, světlé čočinky a tmavší skvrnky. Šedá textura, kterou se
+/** Mladá větvička: jemné podélné rýhování, nepravidelné tmavší skvrny a náznak čočinek. Šedá textura, kterou se
  *  násobí barva výhonu; kde už je borka, postupně mizí. */
 function twigTexture(): THREE.CanvasTexture {
   const N = 256;
@@ -186,20 +186,16 @@ function twigTexture(): THREE.CanvasTexture {
   const img = ctx.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = x / N, v = y / N;
-    const streak = tileNoise(u * 48, v * 3, 48, 3, 91) - 0.5, broad = tileNoise(u * 6, v * 2, 6, 2, 92) - 0.5, speck = tileNoise(u * 40, v * 40, 40, 40, 93) - 0.5;
-    const g = Math.max(0, Math.min(1, 0.74 + 0.2 * streak + 0.12 * broad + 0.07 * speck));
+    // vlákna podél větve ve dvou měřítkách, nepravidelné tmavší skvrny a drobné světlé čočinky (jen náznak, žádné ovály)
+    const streak = tileNoise(u * 48, v * 3, 48, 3, 91) - 0.5, fine = tileNoise(u * 96, v * 8, 96, 8, 95) - 0.5, broad = tileNoise(u * 6, v * 2, 6, 2, 92) - 0.5, speck = tileNoise(u * 40, v * 40, 40, 40, 93) - 0.5;
+    const blotch = Math.max(0, tileNoise(u * 9, v * 5, 9, 5, 96) - 0.62) * 2.2;
+    const lent = Math.max(0, tileNoise(u * 30, v * 60, 30, 60, 97) - 0.8) * 5 * Math.max(0, tileNoise(u * 7, v * 7, 7, 7, 98) - 0.35);
+    const g = Math.max(0, Math.min(1, 0.72 + 0.16 * streak + 0.08 * fine + 0.1 * broad + 0.05 * speck - 0.2 * blotch + 0.25 * lent));
     const o = (y * N + x) * 4;
     img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.round(g * 255);
     img.data[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  for (let i = 0; i < 70; i++) { // čočinky: světlé protáhlé tečky s tmavším lemem
-    const x = rnd(94, i, 1) * N, y = rnd(94, i, 2) * N, rx = 2 + 2.5 * rnd(94, i, 3), ry = 4 + 7 * rnd(94, i, 4);
-    for (const [dx, dy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) {
-      ctx.fillStyle = 'rgba(60,50,40,0.35)'; ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx + 1.5, ry + 1.5, 0, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = 'rgba(255,246,225,0.85)'; ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, 0, 0, 6.2832); ctx.fill();
-    }
-  }
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
@@ -484,7 +480,7 @@ function woodColor(s: State, sh: Shoot, out: number[]) {
     else if (sp.id === 'larch') {
       // slámově žlutý letorost → hnědá větvička → hladká šedohnědá kůra mladého kmene; starou borku dodá textura
       const k = smooth((age - 1) / 4), k2 = smooth((age - 4) / 8);
-      c = [0, 1, 2].map((q) => { const tw = sp.twigColor[q] + ([0.47, 0.38, 0.29][q] - sp.twigColor[q]) * k; return tw + ([0.5, 0.46, 0.4][q] - tw) * k2; });
+      c = [0, 1, 2].map((q) => { const tw = sp.twigColor[q] + ([0.47, 0.38, 0.29][q] - sp.twigColor[q]) * k; return tw + ([0.43, 0.38, 0.32][q] - tw) * k2; });
     } else if (sp.id === 'birch') {
       // tmavě červenohnědá větvička → měděně šedohnědá mladá kůra → bílá (jen silné a staré dřevo)
       const k = smooth((age - 1) / 6), wt = birchWhite(age, sh);
@@ -534,7 +530,7 @@ export class TreeView {
   private photoU = { value: 0 };
   /** 1 = borka přibývá ve skvrnách (bříza) */
   private patchU = { value: 0 };
-  private photoCache = new Map<string, { d: THREE.Texture; n: THREE.Texture } | null>();
+  private photoCache = new Map<string, { d: THREE.Texture; n: THREE.Texture; h?: THREE.Texture | null } | null>();
   /** probíhající / dokončená načítání fotografických textur: kůra podle souboru a společné (listy, substrát, mech) */
   private photoLoads = new Map<string, Promise<void>>();
   private baseLoads: Promise<void>[] = [];
@@ -1427,7 +1423,7 @@ export class TreeView {
         ? new THREE.MeshStandardMaterial({ color: 0xb4bf98, map: this.mossPhoto.d, normalMap: this.mossPhoto.n, normalScale: new THREE.Vector2(1.4, 1.4), alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.2 })
         : new THREE.MeshStandardMaterial({ color: 0x4a6628, alphaMap: mask, alphaTest: 0.5, roughness: 1, envMapIntensity: 0.15 });
       tileCm = 9;
-      const g = discGeo(ha + body(1) - t * 0.95, hb + body(1) - t * 0.95);
+      const g = discGeo(ha + body(1) - t * 0.98, hb + body(1) - t * 0.98);
       // Polštářky mechu rostou ze substrátu: spodek kopíruje zrnitý povrch (stejná výšková mapa jako substrát),
       // tloušťka roste od nuly na okraji ostrůvku k vrcholu uprostřed; s pokryvností se ostrůvky zvětšují i zvyšují.
       {
@@ -1437,6 +1433,8 @@ export class TreeView {
           const fx = clamp(u * N - 0.5, 0, N - 1.001), fy = clamp(v * N - 0.5, 0, N - 1.001), ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
           return (f[iy * N + ix] * (1 - ax) + f[iy * N + ix + 1] * ax) * (1 - ay) + (f[(iy + 1) * N + ix] * (1 - ax) + f[(iy + 1) * N + ix + 1] * ax) * ay;
         };
+        const ring = Math.round(160 * dense + 24) + 1; // počet vrcholů jednoho prstence sítě (viz discGeo)
+        const NI = pos.count / ring - 1;
         const tall = 0.14 + 0.42 * Math.min(1, 0.2 + moss * 1.1); // mladý mech je nízký, starý koberec až ~5 mm
         for (let q = 0; q < pos.count; q++) {
           const x = pos.getX(q), z = pos.getZ(q);
@@ -1444,7 +1442,12 @@ export class TreeView {
           const k = smooth(clamp(inside / 0.08, 0, 1)); // 0 na okraji ostrůvku, 1 uvnitř
           const ground = hill(x, z) + (soilH ? soilH(x / TILE, z / TILE) * 0.5 - 0.25 : 0);
           const lump = mossH ? (mossH(x / 9, z / 9) - 0.45) * 0.3 * k : 0;
-          pos.setY(q, ground + k * tall + lump + (inside <= 0 ? -0.12 : 0.015));
+          // u stěny misky mech vyrůstá od úrovně substrátu a během necelého centimetru se zaobleně zvedne do plné
+          // výšky (polštář) – bez svislé hrany a bez škvíry, kterou by bylo vidět na substrát
+          const rEdge = Math.pow(Math.floor(q / ring) / NI, 0.9), dEdge = (1 - rEdge) * Math.min(ha, hb);
+          const fe = Math.sin(Math.min(1, dEdge / Math.max(0.8, 0.045 * Math.min(ha, hb))) * 1.5708);
+          const full = k * tall + lump + (inside <= 0 ? -0.12 : 0.015);
+          pos.setY(q, ground + (inside <= 0 ? full : 0.28 + (full - 0.28) * fe));
         }
         pos.needsUpdate = true;
         g.computeVertexNormals();
@@ -1464,8 +1467,9 @@ export class TreeView {
     if (!p) {
       if (!this.photoCache.has(file)) this.photoCache.set(file, null);
       const prep = (t: THREE.Texture, srgb: boolean) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-      p = Promise.all([loadTex(`tex/${file}_d.jpg`), loadTex(`tex/${file}_n.jpg`)]).then(([d, nn]) => {
-        if (d && nn) this.photoCache.set(file, { d: prep(d, true), n: prep(nn, false) });
+      // modřín má k borce i výškovou mapu: staré dřevo se podle ní opravdu zvlní (šupiny vystupují z obrysu kmene)
+      p = Promise.all([loadTex(`tex/${file}_d.jpg`), loadTex(`tex/${file}_n.jpg`), file === 'larch' ? loadTex(`tex/${file}_h.jpg`) : null]).then(([d, nn, h]) => {
+        if (d && nn) this.photoCache.set(file, { d: prep(d, true), n: prep(nn, false), h });
       });
       this.photoLoads.set(file, p);
     }
@@ -1611,7 +1615,7 @@ export class TreeView {
       };
       const usePhoto = (t: { d: THREE.Texture; n: THREE.Texture }) => {
         m.map = t.d; m.normalMap = t.n; m.bumpMap = null;
-        m.normalScale.setScalar(style === 'larch' ? 2.8 : 1.4); // stará borka modřínu je hluboce rozbrázděná
+        m.normalScale.setScalar(style === 'larch' ? 2.2 : 1.4); // stará borka modřínu je hluboce rozbrázděná
         this.photoU.value = 1;
         m.needsUpdate = true;
         this.needsRender = true;
@@ -1624,10 +1628,12 @@ export class TreeView {
         useProcedural();
         void this.barkPhoto(file).then(() => {
           const t = this.photoCache.get(file), now = this.barkStyle;
-          if (t && now === file) usePhoto(t);
+          if (t && now === file) { usePhoto(t); if (t.h && this.state) this.build(); }
         });
       }
     }
+    const barkPhoto = this.photoCache.get(barkFile(sp.id));
+    const barkH = style === 'larch' && barkPhoto?.h ? this.heightSampler(barkPhoto.h) : null;
     const budG = s.budSetYear === year ? 0.3 + 0.7 * smooth((s.gdd - s.budSetGdd) / P.budGrowGdd) : 1.1;
     const col = [0, 0, 0];
     const shedSeason = doy >= P.shedStartDoy && doy < P.shedEndDoy + 20;
@@ -1697,6 +1703,13 @@ export class TreeView {
     const UE = new Float32Array(n * 3); // osa u posledního prstence každého úseku
     const wireSrc = new Int32Array(n).fill(-1), wirePhase = new Float32Array(n); // drát pokračující z nadrátovaného úseku dál po ose
     const RNS = new Uint8Array(n); // počet vrcholů prstence; navazující úsek ho dědí
+    // osa (řetěz navazujících úseků) s jizvou po drátu dostane hustší prstence už od svého začátku
+    const scarAxis = new Uint8Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      const q = s.shoots[i];
+      if (q.scar && !q.wire && !q.dead) scarAxis[i] = 1;
+      if (scarAxis[i] && q.parent >= 0) { const pi = fr.index.get(q.parent)!; if (contKid[pi] === i) scarAxis[pi] = 1; }
+    }
     // Společný prstenec ve spoji dvou navazujících úseků: leží v rovině půlící úhel mezi nimi a má jeden
     // poloměr, takže konec jednoho úseku a začátek druhého na sebe přesně dosednou (žádné mezery ani zářezy).
     const rEff = (j: number) => radiusOf(s.shoots[j]) * (s.shoots[j].elong && s.shoots[j].targetLen > 0 ? 0.55 + 0.45 * (s.shoots[j].len / s.shoots[j].targetLen) : 1);
@@ -1897,7 +1910,17 @@ export class TreeView {
       if (len > 0.01) {
         const isBark = BK[i] > 0;
         const B = bb; // všechno dřevo v jedné síti – hladké i rozpraskané se liší jen sílou borky ve vrcholech
-        const RN = pIdx >= 0 && contKid[pIdx] === i && RNS[pIdx] ? RNS[pIdx] : i === 0 && zone > 0.2 ? 20 : rb < 0.25 ? 6 : rb < 0.8 ? 8 : rb < 2 ? 12 : 16;
+        // staré dřevo se šupinatou borkou (modřín): hustá síť, jejíž vrcholy se vysunou podle výškové mapy
+        const scaly = barkH && BK[i] > 0.12 && rb >= 0.4;
+        // jizva po zarostlém drátu: spirálová rýha vtlačená do kůry (síť je tam hustší, aby šla vymodelovat)
+        const scarG = sh.scar && !sh.wire && wireSrc[i] < 0 && len > 0.3 && !sh.dead;
+        // v29: rýha je mělčí, čím víc větev od sundání drátu ztloustla (kůra ji přerůstá), a hlubší po delším zarůstání
+        const scarK = scarG ? (sh.scarDeep ?? 1) * (sh.scarArea ? clamp(1 - (sh.area / sh.scarArea - 1) / (P.scarHeal29 - 1), 0, 1) : 1) : 0;
+        const scarTurns = scarG ? len / Math.max(0.5, rb * 6.2832) : 0;
+        // rýha plynule pokračuje přes spoj do sousedního úseku, pokud má jizvu i on; jinak se ke konci vytrácí
+        const scarOf = (j: number) => j >= 0 && s.shoots[j].scar && !s.shoots[j].wire && !s.shoots[j].dead && s.shoots[j].len > 0.3;
+        const scarIn = scarG && pIdx >= 0 && contKid[pIdx] === i && scarOf(pIdx) && wireSrc[pIdx] < 0, scarOut = scarG && ck >= 0 && scarOf(ck);
+        const RN = pIdx >= 0 && contKid[pIdx] === i && RNS[pIdx] ? RNS[pIdx] : scarAxis[i] && !scaly ? 32 : scaly ? clamp(Math.round((6.2832 * rb) / 0.14), 24, 72) : i === 0 && zone > 0.2 ? 20 : rb < 0.25 ? 6 : rb < 0.8 ? 8 : rb < 2 ? 12 : 16;
         RNS[i] = RN;
         void 0;
         const ts: number[] = [0];
@@ -1914,6 +1937,8 @@ export class TreeView {
         const turn = arc ? Math.abs(arc.angle) : curved ? Math.acos(clamp(T0[0] * T1[0] + T0[1] * T1[1] + T0[2] * T1[2], -1, 1)) : 0;
         const seg = arc ? clamp(Math.round(turn * 10), 4, 16) : curved ? clamp(Math.ceil(turn * 8) + 2, 3, 8) : 1;
         for (let k = 1; k <= seg; k++) ts.push(k / seg);
+        if (scarG) { const m = Math.min(160, Math.max(2, Math.round(scarTurns * 32))); for (let k = 1; k < m; k++) ts.push(k / m); }
+        if (scaly) { const m = Math.min(90, Math.round(len / Math.max(0.12, rb * 0.16))); for (let k = 1; k < m; k++) ts.push(k / m); }
         ts.sort((a, b) => a - b);
         {
           const keep = [0];
@@ -1936,7 +1961,7 @@ export class TreeView {
           if (i === 0 && zone > 0.2) { const tb = Math.min(1.5, (1.6 * rb) / len); ts.unshift(-tb, -tb * 0.45); }
         }
         const rough = isBark ? clamp((rb - 0.3) * 0.05, 0, 0.07) : 0;
-        const tile = (2.4 + rb * 1.8) * (style === 'larch' ? 1.7 : 1); // silnější kmen má větší desky; modřín má hrubou borku
+        const tile = (2.4 + rb * 1.8) * (style === 'larch' ? 1.5 : 1); // silnější kmen má větší desky; modřín má hrubou borku
         const tiles = Math.max(1, Math.round((6.2832 * rb) / tile));
         const v0 = VO[i] >= 0 ? VO[i] : (sh.id % 7) * 0.13;
         if (ck >= 0) VO[ck] = v0 + len / (tile * 2); // kresba kůry pokračuje do navazujícího úseku
@@ -1968,7 +1993,11 @@ export class TreeView {
             const ex = a[0] - d[0] * c, ey = a[1] - d[1] * c, ez = a[2] - d[2] * c, el = Math.hypot(ex, ey, ez);
             if (el > 1e-3 && c < 0.999) { mx = ex / el; my = ey / el; mz = ez / el; mk = 1 / Math.max(0.42, c) - 1; }
           }
-          if (q === ts.length - 1) { UE[i * 3] = u[0]; UE[i * 3 + 1] = u[1]; UE[i * 3 + 2] = u[2]; }
+          if (q === ts.length - 1) {
+            // stočená síť (jizva po drátu) předá navazujícímu úseku osu u pootočenou o celé stočení, aby sloupce navázaly
+            const ph = scarG ? scarTurns * 6.2832 : 0, cp = Math.cos(ph), sp2 = Math.sin(ph);
+            UE[i * 3] = u[0] * cp + w[0] * sp2; UE[i * 3 + 1] = u[1] * cp + w[1] * sp2; UE[i * 3 + 2] = u[2] * cp + w[2] * sp2;
+          }
           // boční větev nesmí být u nasazení silnější než mateřský úsek, jinak by z něj na druhé straně trčela
           const sideBase = q === 0 && pIdx >= 0 && !jStart;
           if (sideBase) r = Math.min(r, rEff(pIdx) * 0.92);
@@ -1979,16 +2008,30 @@ export class TreeView {
             // letorost dřevnatí od báze: špička zůstává přes léto zelená, na podzim celý zhnědne
             const gk = 0.85 * smooth(t * 1.4 - 0.1) * (1 - smooth((s.gdd - 900) / 900));
             c0 += (0.4 - c0) * gk; c1 += (0.52 - c1) * gk; c2 += (0.24 - c2) * gk;
-          } else if (!sh.dead && bk < 0.3) {
-            // mladé dřevo je na osluněné straně teplejší, na spodní tmavší
-            const k = 0.9 + 0.2 * rnd(sh.id, q, 31);
-            c0 *= k; c1 *= k; c2 *= k;
           }
           const first = B.nv;
           for (let k = 0; k <= RN; k++) {
-            const a = (k / RN) * 6.2832, km = k % RN;
+            // u jizvy po drátu se síť stáčí spolu se spirálou: rýha pak běží přesně po jednom sloupci vrcholů a je ostrá
+            const ua = k / RN + (scarG ? clamp(t, 0, 1) * scarTurns : 0), a = ua * 6.2832, km = k % RN;
             const nx = u[0] * Math.cos(a) + w[0] * Math.sin(a), ny = u[1] * Math.cos(a) + w[1] * Math.sin(a), nz = u[2] * Math.cos(a) + w[2] * Math.sin(a);
-            const rr = r * (1 + (jStart || jEnd ? 0 : rough) * (rnd(sh.id, km, q + 20) - 0.5) * 2); // ve spoji bez nerovností, aby prstence splynuly
+            let rr = r * (1 + (jStart || jEnd ? 0 : rough) * (rnd(sh.id, km, q + 20) - 0.5) * 2); // ve spoji bez nerovností, aby prstence splynuly
+            if (scaly && barkH && !jStart && !jEnd) {
+              // šupiny: výška z mapy, síla podle borky; ke spojům úseků se vytrácí, aby prstence navázaly
+              const fade = smooth((Math.min(t, 1 - t) * len) / Math.max(0.2, 0.7 * r));
+              rr += Math.min(0.5, 0.26 * r) * bk * fade * (barkH(ua * tiles, v0 + (t * len) / (tile * 2)) - 0.5);
+            }
+            let dk = 1, sn: Vec3 | null = null;
+            if (scarG && (!jStart || scarIn) && (!jEnd || scarOut)) {
+              // rýha: sloupec 0 je dno, sousední sloupce tvoří stěny
+              const tc2 = clamp(t, 0, 1), fd = (scarIn ? 1 : smooth((tc2 * len) / Math.max(0.15, r))) * (scarOut ? 1 : smooth(((1 - tc2) * len) / Math.max(0.15, r)));
+              const dc = Math.min(k, RN - k), gv = (dc === 0 ? 1 : dc === 1 ? 0.22 : 0) * fd * scarK;
+              rr -= Math.min(0.16, 0.2 * r) * gv; dk = 1 - (dc === 0 ? 0.6 : dc === 1 ? 0.25 : 0) * fd * Math.sqrt(scarK);
+              // normála se na stěnách rýhy naklání, aby se rýha i stínovala
+              const sl = dc === 1 ? (k === 1 ? 0.9 : -0.9) * fd * scarK : 0;
+              const ex2 = -u[0] * Math.sin(a) + w[0] * Math.cos(a), ey2 = -u[1] * Math.sin(a) + w[1] * Math.cos(a), ez2 = -u[2] * Math.sin(a) + w[2] * Math.cos(a);
+              const hx = nx - ex2 * sl, hy = ny - ey2 * sl, hz = nz - ez2 * sl, hl = Math.hypot(hx, hy, hz);
+              sn = [hx / hl, hy / hl, hz / hl];
+            }
             // protažení límce podél mateřské osy
             const al = stretch ? (nx * pd[0] + ny * pd[1] + nz * pd[2]) * rr * stretch : 0;
             const ml = mk ? (nx * mx + ny * my + nz * mz) * rr * mk : 0;
@@ -2006,8 +2049,8 @@ export class TreeView {
                 vx += (ox / ol) * push; vz += (oz / ol) * push;
               }
             }
-            B.v(vx, vy, vz, nx, ny, nz, c0, c1, c2);
-            B.t((k / RN) * tiles, v0 + (t * len) / (tile * 2), bk);
+            B.v(vx, vy, vz, sn ? sn[0] : nx, sn ? sn[1] : ny, sn ? sn[2] : nz, c0 * dk, c1 * dk, c2 * dk);
+            B.t(ua * tiles, v0 + (t * len) / (tile * 2), bk);
             if (jEnd || jStart) {
               // kontrola spojů: konec úseku a začátek navazujícího musí mít totožné vrcholy
               const o = (B.nv - 1) * 3, key = jEnd ? i : pIdx;
@@ -2083,29 +2126,6 @@ export class TreeView {
             mb.tri(prev + q, prev + q2, first + q); mb.tri(prev + q2, first + q2, first + q);
           }
           prev = first;
-        }
-      } else if (sh.scar && len > 0.3) {
-        // po sundaném zarostlém drátu zůstane v kůře tmavá spirálová jizva
-        const wr = 0.02;
-        const pitch = Math.max(0.5, rb * 6.2832);
-        const steps = Math.min(240, Math.max(8, Math.round((len / pitch) * 8)));
-        const [cr, cg, cb] = [0.3, 0.23, 0.19];
-        wb.reserve((steps + 1) * 2, steps * 12);
-        let prev = -1;
-        for (let k = 0; k <= steps; k++) {
-          const t = k / steps, a = (k / 8) * 6.2832 + sh.id;
-          at(t * TE[i]);
-          const rr = radiusAt(t) * 1.03 + 0.025;
-          const nx = u[0] * Math.cos(a) + w[0] * Math.sin(a), ny = u[1] * Math.cos(a) + w[1] * Math.sin(a), nz = u[2] * Math.cos(a) + w[2] * Math.sin(a);
-          const px = cx + nx * rr, py = cy + ny * rr, pz = cz + nz * rr;
-          const hw2 = wr * 0.55;
-          const v0 = wb.v(px - d[0] * hw2, py - d[1] * hw2, pz - d[2] * hw2, nx, ny, nz, cr, cg, cb);
-          wb.v(px + d[0] * hw2, py + d[1] * hw2, pz + d[2] * hw2, nx, ny, nz, cr, cg, cb);
-          if (prev >= 0) {
-            wb.tri(prev, prev + 1, v0); wb.tri(prev + 1, v0 + 1, v0);
-            wb.tri(prev, v0, prev + 1); wb.tri(prev + 1, v0, v0 + 1);
-          }
-          prev = v0;
         }
       }
 
@@ -2759,6 +2779,16 @@ export class TreeView {
     return res;
   }
 
+  /** Pro zkoušky: sítě nádoby (stěna, substrát, mech) – největší x a výška vrcholů u něj. */
+  potMeshes() {
+    return this.potGroup.children.map((c) => {
+      const m = c as THREE.Mesh, p = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+      let mx = -1e9; for (let q = 0; q < p.count; q++) mx = Math.max(mx, p.getX(q));
+      let y0 = 1e9, y1 = -1e9; for (let q = 0; q < p.count; q++) if (p.getX(q) > mx - 0.05) { y0 = Math.min(y0, p.getY(q)); y1 = Math.max(y1, p.getY(q)); }
+      const mat = m.material as THREE.MeshStandardMaterial;
+      return { n: p.count, maxX: +mx.toFixed(2), y0: +y0.toFixed(2), y1: +y1.toFixed(2), alpha: !!mat.alphaMap, disp: !!mat.displacementMap, px: m.position.x, sx: m.scale.x };
+    });
+  }
   /** Je pod kurzorem mech? (pro pinzetu) */
   pickMoss(x: number, y: number): boolean {
     if (!this.mossMesh || !this.mossField) return false;

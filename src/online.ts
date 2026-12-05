@@ -3,7 +3,7 @@
 // v supabase/migrations. Paměťový backend (?online=demo) slouží k vyzkoušení rozhraní bez serveru.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Action } from './sim/types';
-import { _t } from './i18n';
+import { _t, LANG } from './i18n';
 
 declare const __SUPABASE_URL__: string;
 declare const __SUPABASE_ANON_KEY__: string;
@@ -51,6 +51,40 @@ export interface Backend {
   topTrees(n: number): Promise<TopTree[]>;
   topUsers(n: number): Promise<TopUser[]>;
   stats(uid: string): Promise<UserStats | null>;
+  /** počítadlo návštěvnosti: bez osobních údajů, chyby se tiše zahodí */
+  track(kind: TrackKind, species?: string): void;
+  /** je přihlášený hráč správce (smí vidět přehled návštěvnosti)? */
+  isAdmin(): Promise<boolean>;
+  siteStats(days: number): Promise<SiteStats>;
+}
+
+export type TrackKind = 'visit' | 'play' | 'plant';
+export interface StatDay { day: string; visits: number; visitors: number; plays: number; plants: number; accounts: number }
+export interface StatCount { k: string; n: number }
+/** Přehled návštěvnosti pro správce (funkce game_stats). */
+export interface SiteStats {
+  days: number; today: string; daily: StatDay[];
+  totals: { visitsToday: number; visitorsToday: number; visits7: number; visitsPeriod: number; visitsAll: number; playsPeriod: number; plantsPeriod: number; firstDay: string | null };
+  visitorDays: number;
+  langs: StatCount[]; devices: StatCount[]; refs: StatCount[]; species: StatCount[];
+  game: { accounts: number; accountsPeriod: number; trees: number; treesPeriod: number; owners: number; exhibited: number; ratings: number };
+}
+
+/** Co se smí počítat: jen skutečná návštěva webu – ne vývoj na localhostu, ne automat, ne prohlížeč s „Do Not Track“. */
+function trackable(): boolean {
+  try {
+    if (/^(localhost|127\.|\[::1\]|$)/.test(location.hostname) || location.protocol === 'file:') return false;
+    const n = navigator as Navigator & { globalPrivacyControl?: boolean };
+    if (n.webdriver || n.doNotTrack === '1' || n.globalPrivacyControl) return false;
+    return true;
+  } catch { return false; }
+}
+function trackInfo(): { lang: string; device: string; ref: string | null } {
+  let ref: string | null = null;
+  try { const h = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; if (h && h !== location.hostname.replace(/^www\./, '')) ref = h; } catch { /* bez odkazu */ }
+  const ua = navigator.userAgent, w = Math.min(screen.width, screen.height);
+  const device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua)) ? 'tablet' : /Mobi|iPhone|Android/i.test(ua) || w < 500 ? 'mobile' : 'desktop';
+  return { lang: LANG, device, ref };
 }
 
 /** Chyby serveru v češtině (zbytek se ukáže tak, jak přišel). */
@@ -189,6 +223,30 @@ function supabaseBackend(url: string, key: string): Backend {
       const r = ((data ?? []) as Record<string, unknown>[])[0];
       return r ? { username: String(r.username), stars: Number(r.stars), votes: Number(r.votes), avg: num(r.avg_stars), exhibited: Number(r.exhibited), trees: num(r.trees) } : null;
     },
+    track(kind, species) {
+      if (!trackable()) return;
+      const i = trackInfo();
+      void Promise.resolve(sb.rpc('game_track', { p_kind: kind, p_lang: i.lang, p_device: i.device, p_ref: i.ref, p_species: species ?? null })).catch(() => undefined);
+    },
+    async isAdmin() {
+      if (!me) return false;
+      try { const { data, error } = await sb.rpc('game_is_admin'); return !error && data === true; } catch { return false; }
+    },
+    async siteStats(days) {
+      const { data, error } = await sb.rpc('game_stats', { p_days: days });
+      fail(error);
+      const d = data as Record<string, unknown>, t = (d.totals ?? {}) as Record<string, unknown>, g = (d.game ?? {}) as Record<string, unknown>;
+      const list = (x: unknown): StatCount[] => ((x ?? []) as Record<string, unknown>[]).map((r) => ({ k: String(r.k ?? ''), n: Number(r.n) }));
+      return {
+        days: Number(d.days), today: String(d.today),
+        daily: ((d.daily ?? []) as Record<string, unknown>[]).map((r) => ({ day: String(r.day), visits: Number(r.visits), visitors: Number(r.visitors), plays: Number(r.plays), plants: Number(r.plants), accounts: Number(r.accounts) })),
+        totals: { visitsToday: Number(t.visits_today ?? 0), visitorsToday: Number(t.visitors_today ?? 0), visits7: Number(t.visits_7 ?? 0), visitsPeriod: Number(t.visits_period ?? 0), visitsAll: Number(t.visits_all ?? 0),
+                  playsPeriod: Number(t.plays_period ?? 0), plantsPeriod: Number(t.plants_period ?? 0), firstDay: (t.first_day as string | null) ?? null },
+        visitorDays: Number(d.visitor_days ?? 0),
+        langs: list(d.langs), devices: list(d.devices), refs: list(d.refs), species: list(d.species),
+        game: { accounts: Number(g.accounts ?? 0), accountsPeriod: Number(g.accounts_period ?? 0), trees: Number(g.trees ?? 0), treesPeriod: Number(g.trees_period ?? 0), owners: Number(g.owners ?? 0), exhibited: Number(g.exhibited ?? 0), ratings: Number(g.ratings ?? 0) },
+      };
+    },
   };
 }
 
@@ -199,6 +257,7 @@ function supabaseBackend(url: string, key: string): Backend {
 function demoBackend(): Backend {
   interface Row extends CloudTree { owner: string }
   const users = new Map<string, { id: string; email: string; username: string; password: string }>();
+  const demoEvents: { kind: TrackKind; species?: string }[] = [];
   const trees: Row[] = [];
   const ratings = new Map<string, number>(); // `${tree}|${rater}`
   let me: OnlineUser | null = null;
@@ -280,6 +339,34 @@ function demoBackend(): Backend {
       if (!u) return null;
       const v = trees.filter((t) => t.owner === uid).flatMap((t) => votesOf(t.id));
       return { username: u.username, stars: v.reduce((a, b) => a + b, 0), votes: v.length, avg: avg(v), exhibited: trees.filter((t) => t.owner === uid && t.exhibitedAt).length, trees: uid === me?.id ? trees.filter((t) => t.owner === uid).length : null };
+    },
+    track(kind, species) { demoEvents.push({ kind, species }); },
+    /** v ukázce je správcem každý přihlášený – přehled jde vyzkoušet bez serveru (čísla jsou vymyšlená) */
+    async isAdmin() { return !!me; },
+    async siteStats(days) {
+      const n = Math.min(Math.max(days, 7), 365), now = new Date();
+      let r = 12345;
+      const rnd = () => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; };
+      const daily: StatDay[] = [];
+      for (let i = n - 1; i >= 0; i--) {
+        const d = new Date(now.getTime() - i * 864e5), wk = d.getDay() === 0 || d.getDay() === 6 ? 1.5 : 1;
+        const visitors = Math.round((14 + 30 * rnd() + (n - i) * 0.5) * wk), visits = Math.round(visitors * (1.15 + 0.4 * rnd()));
+        daily.push({ day: d.toISOString().slice(0, 10), visits, visitors, plays: Math.round(visits * 0.7), plants: Math.round(visits * 0.45), accounts: rnd() < 0.3 ? 1 + Math.floor(rnd() * 2) : 0 });
+      }
+      const last = daily[daily.length - 1];
+      last.visits += demoEvents.filter((e) => e.kind === 'visit').length; last.plays += demoEvents.filter((e) => e.kind === 'play').length; last.plants += demoEvents.filter((e) => e.kind === 'plant').length;
+      const sum = (f: (d: StatDay) => number, from = 0) => daily.slice(from).reduce((a, d) => a + f(d), 0);
+      const vp = sum((d) => d.visits), pp = sum((d) => d.plants);
+      const split = (tot: number, parts: [string, number][]): StatCount[] => parts.map(([k, f]) => ({ k, n: Math.round(tot * f) }));
+      return {
+        days: n, today: last.day, daily,
+        totals: { visitsToday: last.visits, visitorsToday: last.visitors, visits7: sum((d) => d.visits, n - 7), visitsPeriod: vp, visitsAll: vp + 4210, playsPeriod: sum((d) => d.plays), plantsPeriod: pp, firstDay: daily[0].day },
+        visitorDays: sum((d) => d.visitors),
+        langs: split(vp, [['cs', 0.62], ['en', 0.27], ['de', 0.11]]), devices: split(vp, [['desktop', 0.55], ['mobile', 0.38], ['tablet', 0.07]]),
+        refs: split(vp, [['', 0.48], ['google.com', 0.21], ['facebook.com', 0.14], ['seznam.cz', 0.09], ['reddit.com', 0.05], ['bonsaiweb.cz', 0.03]]),
+        species: split(pp, [['pine', 0.34], ['maple', 0.25], ['larch', 0.17], ['birch', 0.13], ['oak', 0.11]]),
+        game: { accounts: users.size, accountsPeriod: sum((d) => d.accounts), trees: trees.length, treesPeriod: trees.length, owners: new Set(trees.map((t) => t.owner)).size, exhibited: trees.filter((t) => t.exhibitedAt).length, ratings: ratings.size },
+      };
     },
     /** ukázkoví vystavovatelé (jen v režimu ?online=demo) */
     _seed(list, votes) {

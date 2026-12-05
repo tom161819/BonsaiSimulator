@@ -197,7 +197,15 @@
     #center, #wind { padding-inline: 14px; }
     .panelFoot { margin-top: 6px; padding-top: 4px; }
   }
-  #repot { display: flex; flex-direction: column; gap: 4px; }
+  /* přesazení se otevírá vedle pravého sloupce (místo přehledu období), aby bylo vidět celé bez rolování */
+  #repot { display: flex; flex-direction: column; gap: 4px; grid-area: phases; justify-self: end; align-self: start; width: 270px; max-height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; z-index: 2; }
+  #repot[hidden] { display: none; }
+  /* tlačítka zůstávají dole na očích, i když se obsah panelu roluje */
+  #repot .rFoot { position: sticky; bottom: -12px; margin: 6px -14px -12px; padding: 10px 14px 12px; background: var(--panel-solid, var(--bg)); border-top: 1px solid var(--line); z-index: 1; }
+  #repot .rFoot button { flex: 1; }
+  #repot > label { margin-top: 2px; } #repot { gap: 3px; }
+  body.repotting #phases { display: none; }
+  body.repotting #collection { max-width: calc(100% - 280px); }
   #repot label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   #repot output { color: var(--fg); font-variant-numeric: tabular-nums; }
   #repot .rGroup { display: flex; flex-direction: column; gap: 4px; }
@@ -254,8 +262,10 @@
   .spCard p { margin: 0; font-size: 12.5px; line-height: 1.4; } .spCard p.care { color: var(--muted); }
   .spCard button { align-self: flex-start; margin-top: auto; }
   #chooser header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 1100px; margin: 0 auto 12px; }
-  .startPot { max-width: 1100px; box-sizing: border-box; margin: 0 auto 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .startPot label { font-weight: 600; } .startPot select { min-width: 220px; } .startPot .hint { margin: 0; flex: 1 1 320px; }
+  .startPot { max-width: 1100px; box-sizing: border-box; margin: 0 auto 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 16px; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  .startPot label { font: 600 16px var(--display); } .startPot select { min-width: 260px; font-size: 15px; font-weight: 600; padding: 9px 12px; border: 2px solid var(--accent); } .startPot .hint { margin: 0; flex: 1 1 320px; color: var(--fg); }
+  .stepNo { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font: 700 14px var(--display); flex: none; }
+  .stepHead { max-width: 1100px; margin: 0 auto 10px; display: flex; align-items: center; gap: 10px; font: 600 16px var(--display); }
   #chooser header h1 { font-size: 22px; } #chooser header h1 i { display: inline; margin-left: 8px; }
   #shelf header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto 14px; }
   #shelf header h1 { font-size: 22px; } #shelf header h1 i { display: inline; margin-left: 8px; }
@@ -353,6 +363,53 @@
   #authForm h1, #xferBox h1 { font-size: 20px; margin: 0; }
   #xferBox { zoom: var(--uis, 1); width: min(540px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--panel-solid); box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5); animation: pickIn .14s ease-out; }
   #xferBox p { margin: 0; }
+  /* přehled návštěvnosti (jen správce) */
+  #statsDlg { --st-bar: #257de0; --st-line: #f47230; align-items: start; overflow-y: auto; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #statsDlg { --st-bar: #338ced; --st-line: #e76624; } }
+  :root[data-theme="dark"] #statsDlg { --st-bar: #338ced; --st-line: #e76624; }
+  #statsBox { zoom: var(--uis, 1); width: min(780px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--panel-solid); box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5); animation: pickIn .14s ease-out; }
+  #statsBox p { margin: 0; }
+  .stHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .stHead h1 { font-size: 20px; margin: 0; flex: 1; }
+  .stSeg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .stSeg button { border: 0; border-radius: 0; background: none; padding: 5px 10px; }
+  .stSeg button.on { background: var(--accent); color: var(--accent-fg); }
+  .stTiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stTile { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .stTile .k, .stTile .s { font-size: 12px; color: var(--muted); }
+  .stTile b { font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stChart { position: relative; }
+  .stChart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  .stChart .grid { stroke: var(--line); stroke-width: 1; }
+  .stChart .base { stroke: var(--muted); stroke-width: 1; }
+  .stChart .tick { fill: var(--muted); font: 11px var(--body); font-variant-numeric: tabular-nums; }
+  .stChart .bar { fill: var(--st-bar); }
+  .stChart .line { fill: none; stroke: var(--st-line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .stChart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .stChart .dot { fill: var(--st-line); stroke: var(--panel-solid); stroke-width: 2; }
+  .stLegend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .stLegend span { display: inline-flex; align-items: center; gap: 6px; }
+  .kBar { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--st-bar); }
+  .kLine { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--st-line); }
+  .stTip { position: absolute; top: 6px; pointer-events: none; background: var(--panel-solid); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.4); white-space: nowrap; z-index: 1; }
+  .stTip[hidden] { display: none; }
+  .stTip .r { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .stTip .r b { margin-left: auto; padding-left: 12px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .stTable summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  .stScroll { max-height: 240px; overflow: auto; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; }
+  .stTable table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .stTable th, .stTable td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .stTable th { position: sticky; top: 0; background: var(--panel-solid); color: var(--muted); font-weight: 600; }
+  .stTable th:first-child, .stTable td:first-child { text-align: left; }
+  .stLists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+  .stList { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .stList h2 { margin: 0 0 2px; }
+  .stRow { display: grid; grid-template-columns: minmax(0, 9em) 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+  .stRow .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stRow .trk { height: 8px; }
+  .stRow .trk i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--st-bar); }
+  .stRow b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) { .stTiles { grid-template-columns: repeat(2, 1fr); } .stLists { grid-template-columns: 1fr; } }
   #xferCode { font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line); border-radius: 7px; padding: 8px; height: 150px; resize: vertical; word-break: break-all; }
   #xferCode:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   #xferMsg.bad { color: var(--danger); }
@@ -609,6 +666,9 @@
     #left .panel { padding: 8px 10px; } #date { font-size: 16px; }
     #stats, #diary, #hint, #phases, h1 i { display: none; }
     #right { overflow-y: auto; }
+    #repot { grid-area: right; width: auto; justify-self: stretch; align-self: end; }
+    body.repotting #right { display: none; }
+    body.repotting #collection { max-width: 100%; }
     body.more #stats, body.more #diary, body.more #hint { display: grid; } body.more #diary { display: flex; max-height: 30vh; }
     #banner { grid-area: 2 / 1; }
   }
@@ -654,6 +714,45 @@
   <div class="panel" id="phases">
     <h2>Období roku</h2>
     <ol id="phaseList"></ol>
+  </div>
+  <div class="panel" id="repot" hidden>
+    <h2>Přesazení</h2>
+    <label>Nádoba</label>
+    <div class="seg" id="rKind" role="group" aria-label="Druh nádoby">
+      <button type="button" data-kind="ground">Volná půda</button>
+      <button type="button" data-kind="training">Pěstební</button>
+      <button type="button" data-kind="bonsai" title="Bonsajová miska">Bonsajová</button>
+    </div>
+    <div id="rTrainRow" class="rGroup"><label>Velikost nádoby</label><div class="picker" id="rTrain"></div></div>
+    <div id="rBonsaiRow" class="rGroup">
+      <label>Objem misky <output id="rDims"></output></label><div class="picker" id="rVol"></div>
+      <label>Tvar misky</label><div class="picker" id="rShape"></div>
+    </div>
+    <label for="rPrune">Zakrátit kořeny <output id="rPruneV"></output></label>
+    <input type="range" id="rPrune" min="0" max="70" step="5" value="30">
+    <label for="rYaw">Otočit strom <output id="rYawV"></output></label>
+    <input type="range" id="rYaw" min="-180" max="180" step="5" value="0">
+    <label for="rSide">Náklon vlevo / vpravo <output id="rSideV"></output></label>
+    <input type="range" id="rSide" min="-60" max="60" step="1" value="0">
+    <label for="rFwd">Náklon dozadu / dopředu <output id="rFwdV"></output></label>
+    <input type="range" id="rFwd" min="-60" max="60" step="1" value="0">
+    <label for="rOffX">Posun v nádobě vlevo / vpravo <output id="rOffXV"></output></label>
+    <input type="range" id="rOffX" min="-80" max="80" step="5" value="0">
+    <label for="rOffZ">Posun v nádobě dozadu / dopředu <output id="rOffZV"></output></label>
+    <input type="range" id="rOffZ" min="-80" max="80" step="5" value="0">
+    <label for="rMound">Výška substrátu u kmene <output id="rMoundV"></output></label>
+    <input type="range" id="rMound" min="0" max="100" step="10" value="0">
+    <label>Mech</label>
+    <div class="picker" id="rMoss"></div>
+    <label>Barva misky</label>
+    <div class="picker" id="rGlaze"></div>
+    <label for="rSpread">Rozprostřít kořeny do stran <output id="rSpreadV"></output></label>
+    <input type="range" id="rSpread" min="0" max="100" step="10" value="0">
+    <p id="rInfo"></p>
+    <div class="row rFoot">
+      <button id="rOk" class="primary">Přesadit</button>
+      <button id="rCancel">Zrušit</button>
+    </div>
   </div>
   <div id="right">
     <div class="panel" id="toolPanel">
@@ -732,45 +831,7 @@
         <button id="moreBtn" class="quiet">Více</button>
       </div>
     </div>
-    <div class="panel" id="repot" hidden>
-      <h2>Přesazení</h2>
-      <label>Nádoba</label>
-      <div class="seg" id="rKind" role="group" aria-label="Druh nádoby">
-        <button type="button" data-kind="ground">Volná půda</button>
-        <button type="button" data-kind="training">Pěstební</button>
-        <button type="button" data-kind="bonsai" title="Bonsajová miska">Bonsajová</button>
-      </div>
-      <div id="rTrainRow" class="rGroup"><label>Velikost nádoby</label><div class="picker" id="rTrain"></div></div>
-      <div id="rBonsaiRow" class="rGroup">
-        <label>Objem misky <output id="rDims"></output></label><div class="picker" id="rVol"></div>
-        <label>Tvar misky</label><div class="picker" id="rShape"></div>
-      </div>
-      <label for="rPrune">Zakrátit kořeny <output id="rPruneV"></output></label>
-      <input type="range" id="rPrune" min="0" max="70" step="5" value="30">
-      <label for="rYaw">Otočit strom <output id="rYawV"></output></label>
-      <input type="range" id="rYaw" min="-180" max="180" step="5" value="0">
-      <label for="rSide">Náklon vlevo / vpravo <output id="rSideV"></output></label>
-      <input type="range" id="rSide" min="-60" max="60" step="1" value="0">
-      <label for="rFwd">Náklon dozadu / dopředu <output id="rFwdV"></output></label>
-      <input type="range" id="rFwd" min="-60" max="60" step="1" value="0">
-      <label for="rOffX">Posun v nádobě vlevo / vpravo <output id="rOffXV"></output></label>
-      <input type="range" id="rOffX" min="-80" max="80" step="5" value="0">
-      <label for="rOffZ">Posun v nádobě dozadu / dopředu <output id="rOffZV"></output></label>
-      <input type="range" id="rOffZ" min="-80" max="80" step="5" value="0">
-      <label for="rMound">Výška substrátu u kmene <output id="rMoundV"></output></label>
-      <input type="range" id="rMound" min="0" max="100" step="10" value="0">
-      <label>Mech</label>
-      <div class="picker" id="rMoss"></div>
-      <label>Barva misky</label>
-      <div class="picker" id="rGlaze"></div>
-      <label for="rSpread">Rozprostřít kořeny do stran <output id="rSpreadV"></output></label>
-      <input type="range" id="rSpread" min="0" max="100" step="10" value="0">
-      <p id="rInfo"></p>
-      <div class="row">
-        <button id="rOk" class="primary">Přesadit</button>
-        <button id="rCancel">Zrušit</button>
-      </div>
-    </div>
+
     <div class="panel" id="diary">
       <h2>Deník zásahů</h2>
       <ul id="log"></ul>
@@ -801,14 +862,16 @@
 </div>
 <div id="chooser" hidden>
   <header>
-    <h1>Nové semínko <i>vyberte druh</i></h1>
+    <h1>Nové semínko <i>nejdřív nádoba, pak druh</i></h1>
     <button id="chooserClose">Zpět ke stromu</button>
   </header>
   <div class="startPot panel">
-    <label for="startPot">Výchozí nádoba</label>
+    <span class="stepNo" aria-hidden="true">1</span>
+    <label for="startPot">Vyberte nádobu</label>
     <select id="startPot" aria-describedby="startPotHint"></select>
     <p class="hint" id="startPotHint">Do čeho semínko zasadíte. Ve větší nádobě nebo v půdě strom rychleji sílí, v malé zůstává drobný. Nádobu jde kdykoli změnit přesazením.</p>
   </div>
+  <div class="stepHead"><span class="stepNo" aria-hidden="true">2</span><span>Vyberte druh a zasaďte</span></div>
   <div id="speciesList"></div>
 </div>
 <div id="shelf" hidden>
@@ -889,6 +952,7 @@
     <div class="row">
       <button id="xferCopy" class="primary">Zkopírovat kód</button>
       <button id="xferImport" class="primary">Importovat do účtu</button>
+      <button id="xferLoad" class="primary">Otevřít strom</button>
       <button id="xferClose">Zavřít</button>
     </div>
   </div>
@@ -947,7 +1011,11 @@
   <p class="hint">Najetím myší se volba hned ukáže, kliknutím se uloží. Fotky pozadí a desek: Poly Haven (CC0).</p>
   <section>
     <h2>Pravidla růstu</h2>
-    <select id="rules" style="width:100%" aria-label="Verze pravidel růstu" title="Verze pravidel růstu. v1 = původní; v2 = miska strom uživí, slabé výhony se větví, seříznutý vrchol nahradí větev; v3 = navíc soběstačné větve (spodní větve neodumírají kvůli silnému vrcholu); v6 = tolerantnější drátování; v7 = vrcholová dominance listnáčů a modřínu (strom roste hlavně nahoře, spodní patra méně obrůstají, zkrácený kmen vyžene nový vrchol); v8 = opakované drátování počítá jen ohyb navíc proti tvaru, který větev už drží; v9 = nádoba růst opravdu omezuje (přerostlý strom stagnuje a po letech chřadne, dokud ho nepřesadíte); v10 = na drobných výhonech jsou listy menší, zastíněné listy žloutnou a opadávají, nástroj Listy na prosvětlení; v11 = výhonky z druhého rašení po zaštípnutí si zakládají pupeny a v zimě neusychají; v12 = v nádobě roste plevel a bere kořenům místo; v13 = výhonky z druhého rašení po zkrácení listnáče v době růstu vyrůstají u řezu (dřív mohly viset ve vzduchu za koncem větve); v14 = zkrácení vrcholu uvolní vrcholovou dominanci listnáčů a modřínu: spodní patra zesílí a obrazí i ze spících pupenů, zaštípnutý výhon se větví i při menší síle. v15 = větev zkrácená v bezlistém stavu neodumře, když pod řezem zůstal krátký výhon s pupenem. v16 = větvička zkrácená na krátké výhony (pupeny) z nich příští jaro vyžene až dva nové výhony, i ve spodních patrech; v17 = na opakovaně zkracované (rozvětvené) větvi rostou nové výhony kratší, takže hotový obláček potřebuje méně údržby; v18 = strom má zásoby: po silném řezu obráží silou z předchozích let, ne jen podle toho, kolik listí mu zbylo (zásoby se za pár let vyčerpají); v19 = rovnováha kořenů a koruny: koruna dorůstá do velikosti, na kterou má strom kořeny – po řezu koruny silně obráží, po zkrácení kořenů zpomalí, opakovaný silný řez zásoby vyčerpá; v20 = modřín má dřevo dlouho ohebné (jdou ohnout i silnější větve) a starý modřín tvoří na větvích kratší výhony; v21 = strom seříznutý na pahýl nevyžene jeden obří výhon: přírůstky jsou kratší a obrazí i níž, ze spících pupenů a krátkých výhonů na starém dřevě; v22 = zaštípnutý rostoucí letorost už nedorůstá a rozvětví se; v23 = větve se pod tíhou prověšují a nový vrchol se napřimuje postupně během roku, ne jedním skokem; v24 = větvička zkrácená mimo dobu růstu na jaře vyraší ze dvou pupenů pod řezem (dřív rok čekala nebo uschla); v25 = za zarůstající se počítá jen drát, pod kterým větev opravdu zesílila – nový drát na větvi s jizvou z dřívějška už ne; v26 = zkrácená větvička listnáče nebo modřínu, na kterou jde světlo, neuschne, ani když pod řezem nezbyl list či pupen: založí u řezu nový pupen a obrazí (ve stínu usychá dál); v27 = vydrátovaný strom drží tvar: větev rozdělená drátováním se prověšuje jen jednou (ne v každém úseku), zafixované dřevo se samo nenapřimuje a skoro neprověšuje, ostatní větve klesají jen z poloviny. Přechod z v13 a novějších na nejnovější pravidla platí až ode dneška, dosavadní růst nemění.">
+    <select id="rules" style="width:100%" aria-label="Verze pravidel růstu" title="Verze pravidel růstu. v1 = původní; v2 = miska strom uživí, slabé výhony se větví, seříznutý vrchol nahradí větev; v3 = navíc soběstačné větve (spodní větve neodumírají kvůli silnému vrcholu); v6 = tolerantnější drátování; v7 = vrcholová dominance listnáčů a modřínu (strom roste hlavně nahoře, spodní patra méně obrůstají, zkrácený kmen vyžene nový vrchol); v8 = opakované drátování počítá jen ohyb navíc proti tvaru, který větev už drží; v9 = nádoba růst opravdu omezuje (přerostlý strom stagnuje a po letech chřadne, dokud ho nepřesadíte); v10 = na drobných výhonech jsou listy menší, zastíněné listy žloutnou a opadávají, nástroj Listy na prosvětlení; v11 = výhonky z druhého rašení po zaštípnutí si zakládají pupeny a v zimě neusychají; v12 = v nádobě roste plevel a bere kořenům místo; v13 = výhonky z druhého rašení po zkrácení listnáče v době růstu vyrůstají u řezu (dřív mohly viset ve vzduchu za koncem větve); v14 = zkrácení vrcholu uvolní vrcholovou dominanci listnáčů a modřínu: spodní patra zesílí a obrazí i ze spících pupenů, zaštípnutý výhon se větví i při menší síle. v15 = větev zkrácená v bezlistém stavu neodumře, když pod řezem zůstal krátký výhon s pupenem. v16 = větvička zkrácená na krátké výhony (pupeny) z nich příští jaro vyžene až dva nové výhony, i ve spodních patrech; v17 = na opakovaně zkracované (rozvětvené) větvi rostou nové výhony kratší, takže hotový obláček potřebuje méně údržby; v18 = strom má zásoby: po silném řezu obráží silou z předchozích let, ne jen podle toho, kolik listí mu zbylo (zásoby se za pár let vyčerpají); v19 = rovnováha kořenů a koruny: koruna dorůstá do velikosti, na kterou má strom kořeny – po řezu koruny silně obráží, po zkrácení kořenů zpomalí, opakovaný silný řez zásoby vyčerpá; v20 = modřín má dřevo dlouho ohebné (jdou ohnout i silnější větve) a starý modřín tvoří na větvích kratší výhony; v21 = strom seříznutý na pahýl nevyžene jeden obří výhon: přírůstky jsou kratší a obrazí i níž, ze spících pupenů a krátkých výhonů na starém dřevě; v22 = zaštípnutý rostoucí letorost už nedorůstá a rozvětví se; v23 = větve se pod tíhou prověšují a nový vrchol se napřimuje postupně během roku, ne jedním skokem; v24 = větvička zkrácená mimo dobu růstu na jaře vyraší ze dvou pupenů pod řezem (dřív rok čekala nebo uschla); v25 = za zarůstající se počítá jen drát, pod kterým větev opravdu zesílila – nový drát na větvi s jizvou z dřívějška už ne; v26 = zkrácená větvička listnáče nebo modřínu, na kterou jde světlo, neuschne, ani když pod řezem nezbyl list či pupen: založí u řezu nový pupen a obrazí (ve stínu usychá dál); v27 = vydrátovaný strom drží tvar: větev rozdělená drátováním se prověšuje jen jednou (ne v každém úseku), zafixované dřevo se samo nenapřimuje a skoro neprověšuje, ostatní větve klesají jen z poloviny; v28 = plevel se v čerstvém substrátu objeví až v roce následujícím po přesazení; v29 = jizva po zarostlém drátu se hojí: čím víc větev od sundání drátu ztloustne, tím je rýha mělčí, až zmizí; delší zarůstání dá hlubší rýhu; v30 = kmen a větve sílí o tenký letokruh ročně i u stromu drženého malého (silné dřevo víc, tenké větvičky méně); v31 = strom snese při přesazení víc: menší stres za zkrácené kořeny a mírnější přirážka za nevhodný termín i citlivý druh. Přechod z v13 a novějších na nejnovější pravidla platí až ode dneška, dosavadní růst nemění.">
+      <option value="31">Pravidla v31</option>
+      <option value="30">Pravidla v30</option>
+      <option value="29">Pravidla v29</option>
+      <option value="28">Pravidla v28</option>
       <option value="27">Pravidla v27</option>
       <option value="26">Pravidla v26</option>
       <option value="25">Pravidla v25</option>
@@ -981,7 +1049,9 @@
   <section>
     <h2>Rozpracovaný strom</h2>
     <button id="copyTree" style="width:100%">Zkopírovat strom jako kód</button>
-    <p class="hint" id="copyTreeMsg">Kód obsahuje semínko a všechny zásahy. Hodí se pro nahlášení chyby nebo přenos stromu jinam (Importovat sbírku z kódu).</p>
+    <p class="hint" id="copyTreeMsg">Kód obsahuje semínko a všechny zásahy. Hodí se pro nahlášení chyby nebo přenos stromu jinam.</p>
+    <button id="pasteTree" style="width:100%">Načíst strom z kódu</button>
+    <p class="hint">Otevře strom z vloženého kódu místo rozpracovaného stromu.</p>
   </section>
 </div>
 <div id="tip" hidden></div>

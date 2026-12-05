@@ -530,6 +530,7 @@ function weeds(s: State, dG: number, year: number, doy: number) {
   const list = (s.weeds ??= []);
   for (const w of list) if (w.size < 1) w.size = Math.min(1, w.size + dG / WEEDS[w.kind].gdd);
   if (doy < 95 || doy > 250 || list.length >= WEED_MAX) return;
+  if (s.rules >= 28 && year <= yearOf(s.repotDay)) return; // v28: čerstvý substrát je první sezónu čistý, nálet až další rok
   const spec = potById(s.potId);
   const ha = spec.a / 2, hb = spec.b / 2;
   const area = (spec.shape === 'rect' ? spec.a * spec.b : Math.PI * ha * hb) / 100; // dm²
@@ -790,6 +791,7 @@ export function step(s: State) {
     } else if (s.pot !== 'ground') s.roots += P.rootGrowth * s.shoots[0].fol * season * Math.max(0, 1 - s.roots / (s.potCap * P.rootMaxFill));
     s.stress *= 1 - P.stressDecay * season;
   }
+  const ring30k = cambium ? (thick9(s) * dG) / (P.cambiumEndGdd - P.cambiumStartGdd) : 0;
   const setRate = cambium ? dG / (P.cambiumEndGdd - P.cambiumStartGdd) : 0;
 
   for (let i = 0, n = s.shoots.length; i < n; i++) {
@@ -801,6 +803,15 @@ export function step(s: State) {
       sh.wire.set = Math.min(1, sh.wire.set + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r));
       if (sh.twist) sh.twistSet = Math.min(1, (sh.twistSet ?? 0) + setRate / (P.wireMinSeasons + P.wireSeasonsPerCm * r)); // natočení se fixuje stejně rychle
       if (sh.area > sh.wire.area0 * (leafy ? sp.wireBite : P.wireBite)) sh.scar = true;
+    }
+    if (s.rules >= 29 && sh.scar) {
+      if (sh.wire) {
+        // čím déle drát zarůstá, tím hlubší rýha; hojit se začne až po sundání
+        const over = sh.area / (sh.wire.area0 * (leafy ? sp.wireBite : P.wireBite)) - 1;
+        sh.scarDeep = Math.max(sh.scarDeep ?? 0, 0.4 + 0.6 * clamp(over / P.scarDeepOver29, 0, 1));
+        sh.scarArea = undefined;
+      } else if (sh.scarArea === undefined) sh.scarArea = sh.area;
+      else if (sh.area >= sh.scarArea * P.scarHeal29) { sh.scar = false; sh.scarArea = undefined; sh.scarDeep = undefined; } // přerostlá kůrou
     }
     if (sh.elong) {
       let e: number;
@@ -815,6 +826,12 @@ export function step(s: State) {
       if (e >= 1 || sh.bornYear < year) { sh.len = sh.targetLen; sh.elong = false; }
     }
     if (cambium) sh.area += kArea * sh.fol;
+    if (cambium && s.rules >= 30 && sh.fol > 0) {
+      // v30: živé dřevo s olistěním přiroste každý rok aspoň o tenký letokruh, i když je koruna držená malá;
+      // silnější dřevo o víc než tenké větvičky, v přerostlé nádobě méně
+      const r = Math.sqrt(sh.area / Math.PI);
+      sh.area += 6.2832 * r * P.ring30 * (r / (r + P.ringHalf30)) ** 2 * ring30k;
+    }
     if (leafy && sh.shadedYear === year && s.rules >= 10 && sh.needleLive > 0 && doy < sp.colorDoy) sh.needleLive = Math.max(0, sh.needleLive - 1 / P.shadeDropDays10);
     if (leafy) {
       // opad listí: celé olistění, u buku, habru a dubu část suchých listů zůstává do jara

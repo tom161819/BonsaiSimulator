@@ -453,3 +453,11 @@ větve zvlášť a úhly se sčítaly; větev rozdělená drátováním na pět 
 se osa větve pohne jen jednou a jen z poloviny. Dřevo se zafixovaným obloukem nebo natočením se samo nenapřimuje
 a prověšuje se jen ze 6 %.
 
+**Pravidla v28 – plevel až rok po přesazení.** Čerstvý substrát je bez semen: v roce přesazení (i výsevu) žádný plevel nenalétne, první se objeví až v následující sezóně.
+
+**Pravidla v29 – jizva po drátu se hojí.** Po sundání zarostlého drátu si větev zapamatuje svůj průřez. Rýha je mělčí úměrně tomu, o kolik větev od té doby ztloustla, a když průřez vzroste na 2,2násobek, zmizí úplně. Čím déle drát zarůstal (až 35 % nad mez zarůstání), tím je rýha na začátku hlubší.
+
+**Pravidla v30 – nejmenší letokruh.** Tloustnutí se dosud řídilo jen množstvím olistění, takže strom držený malý skoro nesílil. Nově každé živé dřevo s olistěním přiroste ročně aspoň o tenký letokruh: centimetrový kmen asi o 0,4 mm průměru, tenké větvičky skoro vůbec (přírůstek klesá s druhou mocninou tloušťky); v přerostlé nádobě méně.
+
+**Pravidla v31 – přesazení strom snese líp.** Stres za zkrácené kořeny je o čtvrtinu menší (0,75 místo 1,0 na jednotku odstraněných kořenů), přirážka za nevhodný termín je zhruba poloviční (v době rašení ×1,8 místo ×2,5) a přirážka za citlivý druh také (modřín ×1,25 místo ×1,5). Hranice, při které strom zásah nepřežije, zůstává.
+

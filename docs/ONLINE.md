@@ -78,3 +78,34 @@ Na subdoménách (`hra.bonsaier.com`, `app.bonsaier.com`) je účet pořád jede
 Součty a průměry pro výstavu a žebříčky počítají funkce `game_exhibition()`, `game_top_trees()`, `game_top_users()` a `game_user_stats()` – ven pouštějí jen souhrny, ne kdo jak hlasoval.
 
 Zkouška pravidel na dočasném Postgresu (16+) vedle tabulek aplikace: `bash scripts/db/test.sh`.
+
+## Počítadlo návštěvnosti a přehled pro správce
+
+Hra umí počítat návštěvy a správci ukázat přehled (tlačítko **Statistiky** v panelu hráče ve Sbírce – vidí ho jen správce).
+
+**Zapnutí (jednorázově):**
+
+1. V Supabase otevřete *SQL Editor*, vložte celý soubor `supabase/migrations/20261205120000_stats.sql` a spusťte ho.
+2. Pak zvlášť spusťte řádek, který ze svého účtu udělá správce (místo `VAŠE_PŘEZDÍVKA` přezdívka ze hry):
+
+   ```sql
+   insert into public.game_admins select id from public.profiles where lower(username) = lower('VAŠE_PŘEZDÍVKA') on conflict do nothing;
+   ```
+
+3. Ve hře se odhlaste a přihlaste (nebo stránku načtěte znovu) – ve Sbírce přibude tlačítko Statistiky.
+
+Dokud skript v databázi není, hra běží beze změny (zápis návštěvy se tiše zahodí).
+
+**Co se počítá:** načtení stránky (návštěva), kliknutí na „Hrát“ (vstup do hry) a zasazení semínka (s druhem stromu).
+K tomu jazyk rozhraní, typ zařízení (počítač / mobil / tablet) a doména, ze které návštěvník přišel.
+
+**Soukromí:** neukládá se IP adresa, prohlížeč, e-mail ani žádný trvalý identifikátor a hra kvůli tomu nepoužívá cookies
+ani úložiště prohlížeče. „Návštěvník“ je denní otisk (hash z IP adresy, prohlížeče, data a tajné soli uložené jen v databázi) –
+druhý den vyjde jiný, takže nikoho nejde sledovat mezi dny. Nepočítají se roboti, vývoj na `localhost`, prohlížeče se zapnutým
+„Do Not Track“ / „Global Privacy Control“ ani verze hry na claude.ai (ta se serverem nemluví).
+
+**Přístup:** do tabulek nevidí nikdo přímo; zapisuje jen funkce `game_track`, čte jen funkce `game_stats`, která vrátí data
+pouze účtu zapsanému v `game_admins`. Dalšího správce přidáte stejným řádkem s jinou přezdívkou; odebrání:
+`delete from public.game_admins where user_id = (select id from public.profiles where lower(username) = lower('PŘEZDÍVKA'));`
+
+Vyzkoušení bez serveru: `?online=demo` – po přihlášení je správcem každý a čísla jsou vymyšlená.
