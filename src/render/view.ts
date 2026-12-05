@@ -1434,6 +1434,7 @@ export class TreeView {
           return (f[iy * N + ix] * (1 - ax) + f[iy * N + ix + 1] * ax) * (1 - ay) + (f[(iy + 1) * N + ix] * (1 - ax) + f[(iy + 1) * N + ix + 1] * ax) * ay;
         };
         const ring = Math.round(160 * dense + 24) + 1; // počet vrcholů jednoho prstence sítě (viz discGeo)
+        const NI = pos.count / ring - 1;
         const tall = 0.14 + 0.42 * Math.min(1, 0.2 + moss * 1.1); // mladý mech je nízký, starý koberec až ~5 mm
         for (let q = 0; q < pos.count; q++) {
           const x = pos.getX(q), z = pos.getZ(q);
@@ -1441,10 +1442,12 @@ export class TreeView {
           const k = smooth(clamp(inside / 0.08, 0, 1)); // 0 na okraji ostrůvku, 1 uvnitř
           const ground = hill(x, z) + (soilH ? soilH(x / TILE, z / TILE) * 0.5 - 0.25 : 0);
           const lump = mossH ? (mossH(x / 9, z / 9) - 0.45) * 0.3 * k : 0;
-          // poslední prstenec u stěny misky tvoří lem dolů k substrátu – jinak je při pohledu zboku pod okraj
-          // mechu vidět proužek substrátu
-          const edge = q >= pos.count - ring;
-          pos.setY(q, edge ? ground - 0.3 : ground + k * tall + lump + (inside <= 0 ? -0.12 : 0.015));
+          // u stěny misky mech vyrůstá od úrovně substrátu a během necelého centimetru se zaobleně zvedne do plné
+          // výšky (polštář) – bez svislé hrany a bez škvíry, kterou by bylo vidět na substrát
+          const rEdge = Math.pow(Math.floor(q / ring) / NI, 0.9), dEdge = (1 - rEdge) * Math.min(ha, hb);
+          const fe = Math.sin(Math.min(1, dEdge / Math.max(0.8, 0.045 * Math.min(ha, hb))) * 1.5708);
+          const full = k * tall + lump + (inside <= 0 ? -0.12 : 0.015);
+          pos.setY(q, ground + (inside <= 0 ? full : 0.28 + (full - 0.28) * fe));
         }
         pos.needsUpdate = true;
         g.computeVertexNormals();
