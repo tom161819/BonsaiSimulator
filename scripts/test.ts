@@ -1118,6 +1118,18 @@ test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a 
   }
 });
 
+test('v28: v roce přesazení plevel nenalétne, další rok ano', () => {
+  const run = (rules: number) => {
+    const tl = new Timeline(4, [{ day: 2 * YEAR + 60, type: 'repot', pot: 'bonsai', potId: 'b-oval-2.5', prune: 0 }], rules, 'maple');
+    tl.seek(2 * YEAR + 300); const first = (tl.state.weeds ?? []).length;
+    tl.seek(3 * YEAR + 300); return { first, next: (tl.state.weeds ?? []).length };
+  };
+  const a = run(27), b = run(28);
+  assert.ok(a.first > 0, 've v27 plevel roste už v roce přesazení');
+  assert.equal(b.first, 0, 've v28 je rok přesazení bez plevele');
+  assert.ok(b.next > 0, 'další rok už plevel nalétne');
+});
+
 test('v27: větev vydrátovaná na víc úseků se po zafixování a sundání drátu naklání mnohem méně než ve v26', () => {
   const Y = YEAR;
   const run = (rules: number) => {

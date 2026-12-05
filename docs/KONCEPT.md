@@ -453,3 +453,5 @@ větve zvlášť a úhly se sčítaly; větev rozdělená drátováním na pět 
 se osa větve pohne jen jednou a jen z poloviny. Dřevo se zafixovaným obloukem nebo natočením se samo nenapřimuje
 a prověšuje se jen ze 6 %.
 
+**Pravidla v28 – plevel až rok po přesazení.** Čerstvý substrát je bez semen: v roce přesazení (i výsevu) žádný plevel nenalétne, první se objeví až v následující sezóně.
+

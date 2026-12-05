@@ -530,6 +530,7 @@ function weeds(s: State, dG: number, year: number, doy: number) {
   const list = (s.weeds ??= []);
   for (const w of list) if (w.size < 1) w.size = Math.min(1, w.size + dG / WEEDS[w.kind].gdd);
   if (doy < 95 || doy > 250 || list.length >= WEED_MAX) return;
+  if (s.rules >= 28 && year <= yearOf(s.repotDay)) return; // v28: čerstvý substrát je první sezónu čistý, nálet až další rok
   const spec = potById(s.potId);
   const ha = spec.a / 2, hb = spec.b / 2;
   const area = (spec.shape === 'rect' ? spec.a * spec.b : Math.PI * ha * hb) / 100; // dm²
