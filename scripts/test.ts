@@ -1118,6 +1118,18 @@ test('v26: holé větvičky modřínu zkrácené na jaře i v zimě neuschnou a 
   }
 });
 
+test('v31: přesazení modřínu v době růstu se zkrácením kořenů o 30 % strom přežije (ve v30 ne), 70 % ne', () => {
+  const run = (rules: number, prune: number) => {
+    const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't2', prune: 0 }, { day: 301, type: 'rules', rules }], 19, 'larch');
+    tl.seek(4 * YEAR + 150);
+    tl.act({ type: 'repot', pot: 'training', potId: 't2', prune });
+    return tl.state.stage;
+  };
+  assert.equal(run(30, 0.3), 'dead', 've v30 takový zásah modřín nepřežil');
+  assert.notEqual(run(31, 0.3), 'dead', 've v31 ho přežije');
+  assert.equal(run(31, 0.7), 'dead', 'drastický zásah v nejhorší době nepřežije ani ve v31');
+});
+
 test('v30: strom v malé nádobě sílí o tenký letokruh ročně – víc než ve v29, ale ne skokem', () => {
   const run = (rules: number) => {
     const tl = new Timeline(9, [{ day: 300, type: 'repot', pot: 'training', potId: 't2', prune: 0 }, { day: 4 * YEAR, type: 'rules', rules }], 19, 'larch');

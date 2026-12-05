@@ -335,7 +335,7 @@ function unwire(s: State, id: number) {
 function repot(s: State, a: Extract<Action, { type: 'repot' }>) {
   const prune = Math.min(0.9, Math.max(0, a.prune ?? 0));
   const first = s.day === s.repotDay; // volba nádoby při výsevu nic nestojí
-  if (!first && s.stage !== 'seed') s.stress += repotStress(s, prune) * (speciesOf(s).kind === 'leafy' ? speciesOf(s).repotStress : 1);
+  if (!first && s.stage !== 'seed') s.stress += repotStress(s, prune);
   const spec = potById(a.potId ?? defaultPotId(a.pot));
   const wasGround = s.pot === 'ground';
   s.pot = spec.type;

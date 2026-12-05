@@ -265,8 +265,12 @@ export function repotSeason(s: State): { k: number; name: string } {
   return { k: 1.0, name: _t("předjaří, pupeny nalévají – nejlepší doba") };
 }
 
+/** Stres z přesazení včetně citlivosti druhu. v31: strom snese víc – menší stres za zkrácené kořeny,
+ *  mírnější přirážka za nevhodný termín i za citlivý druh. */
 export function repotStress(s: State, prune: number): number {
-  return (P.repotBaseStress + P.repotPruneStress * prune) * repotSeason(s).k;
+  const sp = speciesOf(s), m = sp.kind === 'leafy' ? sp.repotStress : 1, k = repotSeason(s).k;
+  if (s.rules >= 31) return (P.repotBaseStress + P.repotPruneStress31 * prune) * (1 + (k - 1) * P.repotSeason31) * (1 + (m - 1) * P.repotSpecies31);
+  return (P.repotBaseStress + P.repotPruneStress * prune) * k * m;
 }
 
 export interface Stats {

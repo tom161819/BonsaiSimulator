@@ -93,6 +93,9 @@ export const P = {
   defolStress10: 0.25, // stres z odstranění všech listů (úměrně odstraněnému podílu)
   repotBaseStress: 0.1, // stres ze samotného přesazení
   repotPruneStress: 1.0, // stres na jednotku odstraněných kořenů
+  repotPruneStress31: 0.75, // v31: totéž, mírnější
+  repotSeason31: 0.55, // v31: jaká část přirážky za nevhodný termín zůstává
+  repotSpecies31: 0.5, // v31: jaká část přirážky za citlivý druh (modřín) zůstává
   stressGrowthLoss: 0.7, // o kolik stres 1,0 sníží růstový rozpočet
   stressDecay: 0.75, // podíl stresu, který odezní za vegetační sezónu
 
@@ -169,7 +172,7 @@ export const POT: Record<PotType, { name: string; growth: number; needle: number
 };
 /** Účinnost stanoviště v původních pravidlech (v1): miska strom živila výrazně hůř. */
 export const POT_GROWTH_V1: Record<PotType, number> = { ground: 1.0, training: 0.85, bonsai: 0.5 };
-export const RULES_LATEST = 30;
+export const RULES_LATEST = 31;
 
 /** Katalog nádob. Velikost se sama nemění – nádobu volí pěstitel při přesazení.
  *  Objem v litrech určuje, kolik kořenů se vejde (P.rootPerLiter); rozměry v cm slouží vykreslení:

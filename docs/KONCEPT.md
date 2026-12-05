@@ -459,3 +459,5 @@ a prověšuje se jen ze 6 %.
 
 **Pravidla v30 – nejmenší letokruh.** Tloustnutí se dosud řídilo jen množstvím olistění, takže strom držený malý skoro nesílil. Nově každé živé dřevo s olistěním přiroste ročně aspoň o tenký letokruh: centimetrový kmen asi o 0,4 mm průměru, tenké větvičky skoro vůbec (přírůstek klesá s druhou mocninou tloušťky); v přerostlé nádobě méně.
 
+**Pravidla v31 – přesazení strom snese líp.** Stres za zkrácené kořeny je o čtvrtinu menší (0,75 místo 1,0 na jednotku odstraněných kořenů), přirážka za nevhodný termín je zhruba poloviční (v době rašení ×1,8 místo ×2,5) a přirážka za citlivý druh také (modřín ×1,25 místo ×1,5). Hranice, při které strom zásah nepřežije, zůstává.
+
