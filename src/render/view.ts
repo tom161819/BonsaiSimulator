@@ -176,7 +176,7 @@ function patchTexture(): THREE.DataTexture {
 const larchRough = (age: number, sh: Shoot) => smooth((age - 4) / 9) * smooth((2 * radiusOf(sh) - 0.8) / 2.4);
 const birchWhite = (age: number, sh: Shoot) => smooth((age - 4) / 7) * smooth((2 * radiusOf(sh) - 1.5) / 3.5);
 
-/** Mladá větvička: jemné podélné rýhování, světlé čočinky a tmavší skvrnky. Šedá textura, kterou se
+/** Mladá větvička: jemné podélné rýhování, nepravidelné tmavší skvrny a náznak čočinek. Šedá textura, kterou se
  *  násobí barva výhonu; kde už je borka, postupně mizí. */
 function twigTexture(): THREE.CanvasTexture {
   const N = 256;
@@ -186,20 +186,16 @@ function twigTexture(): THREE.CanvasTexture {
   const img = ctx.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = x / N, v = y / N;
-    const streak = tileNoise(u * 48, v * 3, 48, 3, 91) - 0.5, broad = tileNoise(u * 6, v * 2, 6, 2, 92) - 0.5, speck = tileNoise(u * 40, v * 40, 40, 40, 93) - 0.5;
-    const g = Math.max(0, Math.min(1, 0.74 + 0.2 * streak + 0.12 * broad + 0.07 * speck));
+    // vlákna podél větve ve dvou měřítkách, nepravidelné tmavší skvrny a drobné světlé čočinky (jen náznak, žádné ovály)
+    const streak = tileNoise(u * 48, v * 3, 48, 3, 91) - 0.5, fine = tileNoise(u * 96, v * 8, 96, 8, 95) - 0.5, broad = tileNoise(u * 6, v * 2, 6, 2, 92) - 0.5, speck = tileNoise(u * 40, v * 40, 40, 40, 93) - 0.5;
+    const blotch = Math.max(0, tileNoise(u * 9, v * 5, 9, 5, 96) - 0.62) * 2.2;
+    const lent = Math.max(0, tileNoise(u * 30, v * 60, 30, 60, 97) - 0.8) * 5 * Math.max(0, tileNoise(u * 7, v * 7, 7, 7, 98) - 0.35);
+    const g = Math.max(0, Math.min(1, 0.72 + 0.16 * streak + 0.08 * fine + 0.1 * broad + 0.05 * speck - 0.2 * blotch + 0.25 * lent));
     const o = (y * N + x) * 4;
     img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.round(g * 255);
     img.data[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  for (let i = 0; i < 70; i++) { // čočinky: světlé protáhlé tečky s tmavším lemem
-    const x = rnd(94, i, 1) * N, y = rnd(94, i, 2) * N, rx = 2 + 2.5 * rnd(94, i, 3), ry = 4 + 7 * rnd(94, i, 4);
-    for (const [dx, dy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) {
-      ctx.fillStyle = 'rgba(60,50,40,0.35)'; ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx + 1.5, ry + 1.5, 0, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = 'rgba(255,246,225,0.85)'; ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, 0, 0, 6.2832); ctx.fill();
-    }
-  }
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
@@ -484,7 +480,7 @@ function woodColor(s: State, sh: Shoot, out: number[]) {
     else if (sp.id === 'larch') {
       // slámově žlutý letorost → hnědá větvička → hladká šedohnědá kůra mladého kmene; starou borku dodá textura
       const k = smooth((age - 1) / 4), k2 = smooth((age - 4) / 8);
-      c = [0, 1, 2].map((q) => { const tw = sp.twigColor[q] + ([0.47, 0.38, 0.29][q] - sp.twigColor[q]) * k; return tw + ([0.5, 0.46, 0.4][q] - tw) * k2; });
+      c = [0, 1, 2].map((q) => { const tw = sp.twigColor[q] + ([0.47, 0.38, 0.29][q] - sp.twigColor[q]) * k; return tw + ([0.43, 0.38, 0.32][q] - tw) * k2; });
     } else if (sp.id === 'birch') {
       // tmavě červenohnědá větvička → měděně šedohnědá mladá kůra → bílá (jen silné a staré dřevo)
       const k = smooth((age - 1) / 6), wt = birchWhite(age, sh);
@@ -1985,10 +1981,6 @@ export class TreeView {
             // letorost dřevnatí od báze: špička zůstává přes léto zelená, na podzim celý zhnědne
             const gk = 0.85 * smooth(t * 1.4 - 0.1) * (1 - smooth((s.gdd - 900) / 900));
             c0 += (0.4 - c0) * gk; c1 += (0.52 - c1) * gk; c2 += (0.24 - c2) * gk;
-          } else if (!sh.dead && bk < 0.3) {
-            // mladé dřevo je na osluněné straně teplejší, na spodní tmavší
-            const k = 0.9 + 0.2 * rnd(sh.id, q, 31);
-            c0 *= k; c1 *= k; c2 *= k;
           }
           const first = B.nv;
           for (let k = 0; k <= RN; k++) {

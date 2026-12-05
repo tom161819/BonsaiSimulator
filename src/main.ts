@@ -1501,7 +1501,7 @@ async function renderShelf() {
 
 // ---- náhledy stromů: verze pohledu (v2 = úzký objektiv z úrovně misky, sedí se stojanem ve sbírce).
 // Starší náhledy se ze záznamu stromu přefotí a uloží; značka verze je parametr v adrese obrázku (data:image/…;v=2;…).
-const THUMB_V = 6; // 3: nové jehličí borovice, listy a kůra břízy; 4: portréty až s načtenými texturami; 5: kůra modřínu
+const THUMB_V = 7; // 3: nové jehličí borovice, listy a kůra břízy; 4: portréty až s načtenými texturami; 5: kůra modřínu
 const thumbCurrent = (u: string | null | undefined) => !!u && u.startsWith('data:') && u.slice(0, 40).includes(`;v=${THUMB_V};`);
 /** úhel pohledu, ze kterého je portrét vyfocený (parametr ;th= v adrese obrázku), nebo null */
 const thumbTheta = (u: string | null | undefined) => { const m = u?.slice(0, 90).match(/;th=(-?\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
