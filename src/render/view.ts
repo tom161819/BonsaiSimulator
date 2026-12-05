@@ -1700,6 +1700,13 @@ export class TreeView {
     const UE = new Float32Array(n * 3); // osa u posledního prstence každého úseku
     const wireSrc = new Int32Array(n).fill(-1), wirePhase = new Float32Array(n); // drát pokračující z nadrátovaného úseku dál po ose
     const RNS = new Uint8Array(n); // počet vrcholů prstence; navazující úsek ho dědí
+    // osa (řetěz navazujících úseků) s jizvou po drátu dostane hustší prstence už od svého začátku
+    const scarAxis = new Uint8Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      const q = s.shoots[i];
+      if (q.scar && !q.wire && !q.dead) scarAxis[i] = 1;
+      if (scarAxis[i] && q.parent >= 0) { const pi = fr.index.get(q.parent)!; if (contKid[pi] === i) scarAxis[pi] = 1; }
+    }
     // Společný prstenec ve spoji dvou navazujících úseků: leží v rovině půlící úhel mezi nimi a má jeden
     // poloměr, takže konec jednoho úseku a začátek druhého na sebe přesně dosednou (žádné mezery ani zářezy).
     const rEff = (j: number) => radiusOf(s.shoots[j]) * (s.shoots[j].elong && s.shoots[j].targetLen > 0 ? 0.55 + 0.45 * (s.shoots[j].len / s.shoots[j].targetLen) : 1);
@@ -1902,7 +1909,10 @@ export class TreeView {
         const B = bb; // všechno dřevo v jedné síti – hladké i rozpraskané se liší jen sílou borky ve vrcholech
         // staré dřevo se šupinatou borkou (modřín): hustá síť, jejíž vrcholy se vysunou podle výškové mapy
         const scaly = barkH && BK[i] > 0.12 && rb >= 0.4;
-        const RN = pIdx >= 0 && contKid[pIdx] === i && RNS[pIdx] ? RNS[pIdx] : scaly ? clamp(Math.round((6.2832 * rb) / 0.14), 24, 72) : i === 0 && zone > 0.2 ? 20 : rb < 0.25 ? 6 : rb < 0.8 ? 8 : rb < 2 ? 12 : 16;
+        // jizva po zarostlém drátu: spirálová rýha vtlačená do kůry (síť je tam hustší, aby šla vymodelovat)
+        const scarG = sh.scar && !sh.wire && wireSrc[i] < 0 && len > 0.3 && !sh.dead;
+        const scarTurns = scarG ? len / Math.max(0.5, rb * 6.2832) : 0;
+        const RN = pIdx >= 0 && contKid[pIdx] === i && RNS[pIdx] ? RNS[pIdx] : scarAxis[i] && !scaly ? 24 : scaly ? clamp(Math.round((6.2832 * rb) / 0.14), 24, 72) : i === 0 && zone > 0.2 ? 20 : rb < 0.25 ? 6 : rb < 0.8 ? 8 : rb < 2 ? 12 : 16;
         RNS[i] = RN;
         void 0;
         const ts: number[] = [0];
@@ -1919,6 +1929,7 @@ export class TreeView {
         const turn = arc ? Math.abs(arc.angle) : curved ? Math.acos(clamp(T0[0] * T1[0] + T0[1] * T1[1] + T0[2] * T1[2], -1, 1)) : 0;
         const seg = arc ? clamp(Math.round(turn * 10), 4, 16) : curved ? clamp(Math.ceil(turn * 8) + 2, 3, 8) : 1;
         for (let k = 1; k <= seg; k++) ts.push(k / seg);
+        if (scarG) { const m = Math.min(140, Math.max(4, Math.round(scarTurns * 26))); for (let k = 1; k < m; k++) ts.push(k / m); }
         if (scaly) { const m = Math.min(90, Math.round(len / Math.max(0.12, rb * 0.16))); for (let k = 1; k < m; k++) ts.push(k / m); }
         ts.sort((a, b) => a - b);
         {
@@ -1996,6 +2007,19 @@ export class TreeView {
               const fade = smooth((Math.min(t, 1 - t) * len) / Math.max(0.2, 0.7 * r));
               rr += Math.min(0.5, 0.26 * r) * bk * fade * (barkH((k / RN) * tiles, v0 + (t * len) / (tile * 2)) - 0.5);
             }
+            let dk = 1, sn: Vec3 | null = null;
+            if (scarG && !jStart && !jEnd) {
+              // vzdálenost bodu od osy rýhy po obvodu; rýha je hluboká asi desetinu poloměru a ke koncům úseku mizí
+              let da = (a - (t * scarTurns * 6.2832 + sh.id)) % 6.2832; if (da > 3.1416) da -= 6.2832; else if (da < -3.1416) da += 6.2832;
+              const sg = Math.max(0.3, (6.2832 / RN) * 1.1), gv = Math.exp(-(da * da) / (sg * sg)) * smooth(Math.min(t, 1 - t) * scarTurns * 4);
+              const dep = Math.min(0.2, 0.2 * r) * gv;
+              rr -= dep; dk = 1 - 0.55 * gv;
+              // normála se na stěnách rýhy naklání, aby se rýha i stínovala
+              const sl = clamp((dep * 2 * da) / (sg * sg) / Math.max(0.05, r), -1.2, 1.2);
+              const ex2 = -u[0] * Math.sin(a) + w[0] * Math.cos(a), ey2 = -u[1] * Math.sin(a) + w[1] * Math.cos(a), ez2 = -u[2] * Math.sin(a) + w[2] * Math.cos(a);
+              const hx = nx - ex2 * sl, hy = ny - ey2 * sl, hz = nz - ez2 * sl, hl = Math.hypot(hx, hy, hz);
+              sn = [hx / hl, hy / hl, hz / hl];
+            }
             // protažení límce podél mateřské osy
             const al = stretch ? (nx * pd[0] + ny * pd[1] + nz * pd[2]) * rr * stretch : 0;
             const ml = mk ? (nx * mx + ny * my + nz * mz) * rr * mk : 0;
@@ -2013,7 +2037,7 @@ export class TreeView {
                 vx += (ox / ol) * push; vz += (oz / ol) * push;
               }
             }
-            B.v(vx, vy, vz, nx, ny, nz, c0, c1, c2);
+            B.v(vx, vy, vz, sn ? sn[0] : nx, sn ? sn[1] : ny, sn ? sn[2] : nz, c0 * dk, c1 * dk, c2 * dk);
             B.t((k / RN) * tiles, v0 + (t * len) / (tile * 2), bk);
             if (jEnd || jStart) {
               // kontrola spojů: konec úseku a začátek navazujícího musí mít totožné vrcholy
@@ -2090,29 +2114,6 @@ export class TreeView {
             mb.tri(prev + q, prev + q2, first + q); mb.tri(prev + q2, first + q2, first + q);
           }
           prev = first;
-        }
-      } else if (sh.scar && len > 0.3) {
-        // po sundaném zarostlém drátu zůstane v kůře tmavá spirálová jizva
-        const wr = 0.02;
-        const pitch = Math.max(0.5, rb * 6.2832);
-        const steps = Math.min(240, Math.max(8, Math.round((len / pitch) * 8)));
-        const [cr, cg, cb] = [0.3, 0.23, 0.19];
-        wb.reserve((steps + 1) * 2, steps * 12);
-        let prev = -1;
-        for (let k = 0; k <= steps; k++) {
-          const t = k / steps, a = (k / 8) * 6.2832 + sh.id;
-          at(t * TE[i]);
-          const rr = radiusAt(t) * 1.03 + 0.025;
-          const nx = u[0] * Math.cos(a) + w[0] * Math.sin(a), ny = u[1] * Math.cos(a) + w[1] * Math.sin(a), nz = u[2] * Math.cos(a) + w[2] * Math.sin(a);
-          const px = cx + nx * rr, py = cy + ny * rr, pz = cz + nz * rr;
-          const hw2 = wr * 0.55;
-          const v0 = wb.v(px - d[0] * hw2, py - d[1] * hw2, pz - d[2] * hw2, nx, ny, nz, cr, cg, cb);
-          wb.v(px + d[0] * hw2, py + d[1] * hw2, pz + d[2] * hw2, nx, ny, nz, cr, cg, cb);
-          if (prev >= 0) {
-            wb.tri(prev, prev + 1, v0); wb.tri(prev + 1, v0 + 1, v0);
-            wb.tri(prev, v0, prev + 1); wb.tri(prev + 1, v0, v0 + 1);
-          }
-          prev = v0;
         }
       }
 
