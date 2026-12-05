@@ -1559,7 +1559,7 @@ function attachSpin(box: HTMLElement, img: HTMLImageElement, o: { key: () => str
     const ctx = cv.getContext('2d')!;
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.drawImage(f, (cv.width - f.width * sc) / 2, cv.height - f.height * sc, f.width * sc, f.height * sc);
-    img.style.visibility = at() === 0 ? '' : 'hidden';
+    img.style.opacity = at() === 0 ? '' : '0'; // ne visibility: skrytý obrázek by přestal přijímat tažení
     cv.style.visibility = at() === 0 ? 'hidden' : '';
     if (o.pickBtn) o.pickBtn.hidden = at() === 0;
   };
@@ -1597,7 +1597,7 @@ function attachSpin(box: HTMLElement, img: HTMLImageElement, o: { key: () => str
   img.addEventListener('pointercancel', up);
   if (o.pickBtn && o.onPick) o.pickBtn.onclick = () => { if (spin) o.onPick!(spin.frames[at()], spin.th0 + (at() / SPIN_N) * Math.PI * 2); };
   return {
-    reset() { spin = null; idx = 0; img.style.visibility = ''; if (cv) cv.style.visibility = 'hidden'; if (o.pickBtn) o.pickBtn.hidden = true; },
+    reset() { spin = null; idx = 0; img.style.opacity = ''; if (cv) cv.style.visibility = 'hidden'; if (o.pickBtn) o.pickBtn.hidden = true; },
     /** po uložení nového portrétu: zvolený snímek je nový začátek otáčení */
     adopt() { if (spin) { const k = at(); spin = { ...spin, frames: [...spin.frames.slice(k), ...spin.frames.slice(0, k)], th0: spin.th0 + (k / SPIN_N) * Math.PI * 2 }; spinCache = spin; idx = 0; draw(); } },
   };
