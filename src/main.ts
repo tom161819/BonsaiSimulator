@@ -2082,6 +2082,7 @@ function closeRepot() {
   $('repotBtn').setAttribute('aria-pressed', 'false');
   rHover = rGlazeHover = rMossHover = null;
   $('repot').hidden = true;
+  document.body.classList.remove('repotting');
   view.previewRotation(0, 0, 0);
   view.previewRoots(0, null);
   view.previewSoil(null);
@@ -2102,14 +2103,13 @@ $('repotBtn').onclick = () => {
   rGlazeV = tl.state.glaze ?? '';
   rMossV = 'none';
   $('repot').hidden = false;
+  document.body.classList.add('repotting');
+  $('repot').scrollTop = 0;
   syncRepot();
   view.front();
   setHover(null);
   refresh();
-  // panel přesazení musí být vidět celý: když se pravý sloupec nevejde, odroluje se k jeho začátku
   fitRight();
-  const right = $('right'), rp = $('repot');
-  if (right.classList.contains('scroll')) right.scrollTo({ top: Math.max(0, rp.offsetTop - right.offsetTop - 8), behavior: 'smooth' });
 };
 /** Pravý sloupec: když se panely nevejdou nad časovou osu, sloupec se dá rolovat kolečkem. */
 function fitRight() {
