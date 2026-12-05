@@ -1915,7 +1915,10 @@ export class TreeView {
         // jizva po zarostlém drátu: spirálová rýha vtlačená do kůry (síť je tam hustší, aby šla vymodelovat)
         const scarG = sh.scar && !sh.wire && wireSrc[i] < 0 && len > 0.3 && !sh.dead;
         const scarTurns = scarG ? len / Math.max(0.5, rb * 6.2832) : 0;
-        const RN = pIdx >= 0 && contKid[pIdx] === i && RNS[pIdx] ? RNS[pIdx] : scarAxis[i] && !scaly ? 24 : scaly ? clamp(Math.round((6.2832 * rb) / 0.14), 24, 72) : i === 0 && zone > 0.2 ? 20 : rb < 0.25 ? 6 : rb < 0.8 ? 8 : rb < 2 ? 12 : 16;
+        // rýha plynule pokračuje přes spoj do sousedního úseku, pokud má jizvu i on; jinak se ke konci vytrácí
+        const scarOf = (j: number) => j >= 0 && s.shoots[j].scar && !s.shoots[j].wire && !s.shoots[j].dead && s.shoots[j].len > 0.3;
+        const scarIn = scarG && pIdx >= 0 && contKid[pIdx] === i && scarOf(pIdx) && wireSrc[pIdx] < 0, scarOut = scarG && ck >= 0 && scarOf(ck);
+        const RN = pIdx >= 0 && contKid[pIdx] === i && RNS[pIdx] ? RNS[pIdx] : scarAxis[i] && !scaly ? 32 : scaly ? clamp(Math.round((6.2832 * rb) / 0.14), 24, 72) : i === 0 && zone > 0.2 ? 20 : rb < 0.25 ? 6 : rb < 0.8 ? 8 : rb < 2 ? 12 : 16;
         RNS[i] = RN;
         void 0;
         const ts: number[] = [0];
@@ -1932,7 +1935,7 @@ export class TreeView {
         const turn = arc ? Math.abs(arc.angle) : curved ? Math.acos(clamp(T0[0] * T1[0] + T0[1] * T1[1] + T0[2] * T1[2], -1, 1)) : 0;
         const seg = arc ? clamp(Math.round(turn * 10), 4, 16) : curved ? clamp(Math.ceil(turn * 8) + 2, 3, 8) : 1;
         for (let k = 1; k <= seg; k++) ts.push(k / seg);
-        if (scarG) { const m = Math.min(140, Math.max(4, Math.round(scarTurns * 26))); for (let k = 1; k < m; k++) ts.push(k / m); }
+        if (scarG) { const m = Math.min(160, Math.max(2, Math.round(scarTurns * 32))); for (let k = 1; k < m; k++) ts.push(k / m); }
         if (scaly) { const m = Math.min(90, Math.round(len / Math.max(0.12, rb * 0.16))); for (let k = 1; k < m; k++) ts.push(k / m); }
         ts.sort((a, b) => a - b);
         {
@@ -1988,7 +1991,11 @@ export class TreeView {
             const ex = a[0] - d[0] * c, ey = a[1] - d[1] * c, ez = a[2] - d[2] * c, el = Math.hypot(ex, ey, ez);
             if (el > 1e-3 && c < 0.999) { mx = ex / el; my = ey / el; mz = ez / el; mk = 1 / Math.max(0.42, c) - 1; }
           }
-          if (q === ts.length - 1) { UE[i * 3] = u[0]; UE[i * 3 + 1] = u[1]; UE[i * 3 + 2] = u[2]; }
+          if (q === ts.length - 1) {
+            // stočená síť (jizva po drátu) předá navazujícímu úseku osu u pootočenou o celé stočení, aby sloupce navázaly
+            const ph = scarG ? scarTurns * 6.2832 : 0, cp = Math.cos(ph), sp2 = Math.sin(ph);
+            UE[i * 3] = u[0] * cp + w[0] * sp2; UE[i * 3 + 1] = u[1] * cp + w[1] * sp2; UE[i * 3 + 2] = u[2] * cp + w[2] * sp2;
+          }
           // boční větev nesmí být u nasazení silnější než mateřský úsek, jinak by z něj na druhé straně trčela
           const sideBase = q === 0 && pIdx >= 0 && !jStart;
           if (sideBase) r = Math.min(r, rEff(pIdx) * 0.92);
@@ -2002,23 +2009,23 @@ export class TreeView {
           }
           const first = B.nv;
           for (let k = 0; k <= RN; k++) {
-            const a = (k / RN) * 6.2832, km = k % RN;
+            // u jizvy po drátu se síť stáčí spolu se spirálou: rýha pak běží přesně po jednom sloupci vrcholů a je ostrá
+            const ua = k / RN + (scarG ? clamp(t, 0, 1) * scarTurns : 0), a = ua * 6.2832, km = k % RN;
             const nx = u[0] * Math.cos(a) + w[0] * Math.sin(a), ny = u[1] * Math.cos(a) + w[1] * Math.sin(a), nz = u[2] * Math.cos(a) + w[2] * Math.sin(a);
             let rr = r * (1 + (jStart || jEnd ? 0 : rough) * (rnd(sh.id, km, q + 20) - 0.5) * 2); // ve spoji bez nerovností, aby prstence splynuly
             if (scaly && barkH && !jStart && !jEnd) {
               // šupiny: výška z mapy, síla podle borky; ke spojům úseků se vytrácí, aby prstence navázaly
               const fade = smooth((Math.min(t, 1 - t) * len) / Math.max(0.2, 0.7 * r));
-              rr += Math.min(0.5, 0.26 * r) * bk * fade * (barkH((k / RN) * tiles, v0 + (t * len) / (tile * 2)) - 0.5);
+              rr += Math.min(0.5, 0.26 * r) * bk * fade * (barkH(ua * tiles, v0 + (t * len) / (tile * 2)) - 0.5);
             }
             let dk = 1, sn: Vec3 | null = null;
-            if (scarG && !jStart && !jEnd) {
-              // vzdálenost bodu od osy rýhy po obvodu; rýha je hluboká asi desetinu poloměru a ke koncům úseku mizí
-              let da = (a - (t * scarTurns * 6.2832 + sh.id)) % 6.2832; if (da > 3.1416) da -= 6.2832; else if (da < -3.1416) da += 6.2832;
-              const sg = Math.max(0.3, (6.2832 / RN) * 1.1), gv = Math.exp(-(da * da) / (sg * sg)) * smooth(Math.min(t, 1 - t) * scarTurns * 4);
-              const dep = Math.min(0.2, 0.2 * r) * gv;
-              rr -= dep; dk = 1 - 0.55 * gv;
+            if (scarG && (!jStart || scarIn) && (!jEnd || scarOut)) {
+              // rýha: sloupec 0 je dno, sousední sloupce tvoří stěny
+              const tc2 = clamp(t, 0, 1), fd = (scarIn ? 1 : smooth((tc2 * len) / Math.max(0.15, r))) * (scarOut ? 1 : smooth(((1 - tc2) * len) / Math.max(0.15, r)));
+              const dc = Math.min(k, RN - k), gv = (dc === 0 ? 1 : dc === 1 ? 0.22 : 0) * fd;
+              rr -= Math.min(0.16, 0.2 * r) * gv; dk = 1 - (dc === 0 ? 0.6 : dc === 1 ? 0.25 : 0) * fd;
               // normála se na stěnách rýhy naklání, aby se rýha i stínovala
-              const sl = clamp((dep * 2 * da) / (sg * sg) / Math.max(0.05, r), -1.2, 1.2);
+              const sl = dc === 1 ? (k === 1 ? 0.9 : -0.9) * fd : 0;
               const ex2 = -u[0] * Math.sin(a) + w[0] * Math.cos(a), ey2 = -u[1] * Math.sin(a) + w[1] * Math.cos(a), ez2 = -u[2] * Math.sin(a) + w[2] * Math.cos(a);
               const hx = nx - ex2 * sl, hy = ny - ey2 * sl, hz = nz - ez2 * sl, hl = Math.hypot(hx, hy, hz);
               sn = [hx / hl, hy / hl, hz / hl];
@@ -2041,7 +2048,7 @@ export class TreeView {
               }
             }
             B.v(vx, vy, vz, sn ? sn[0] : nx, sn ? sn[1] : ny, sn ? sn[2] : nz, c0 * dk, c1 * dk, c2 * dk);
-            B.t((k / RN) * tiles, v0 + (t * len) / (tile * 2), bk);
+            B.t(ua * tiles, v0 + (t * len) / (tile * 2), bk);
             if (jEnd || jStart) {
               // kontrola spojů: konec úseku a začátek navazujícího musí mít totožné vrcholy
               const o = (B.nv - 1) * 3, key = jEnd ? i : pIdx;
