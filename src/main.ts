@@ -53,7 +53,8 @@ let keyHints: ReturnType<typeof createKeyHints> | null = null; // nápověda ovl
 // ---- vzhled (Nastavení): tmavý (výchozí), světlý, nebo podle systému / hostitelské stránky; volba se pamatuje
 type ThemeMode = 'auto' | 'light' | 'dark';
 const THEME_KEY = 'bonsai-theme';
-let hostTheme = document.documentElement.dataset.theme; // poslední hodnota od hostitelské stránky (volba „podle systému“ ji vrací)
+let hostTheme = (window as { __preTheme?: boolean }).__preTheme ? undefined : document.documentElement.dataset.theme; // (vzhled předvolený úvodním skriptem webu není volba hostitele)
+//  poslední hodnota od hostitelské stránky (volba „podle systému“ ji vrací)
 let themeMode: ThemeMode = 'dark';
 try { const t = localStorage.getItem(THEME_KEY); if (t === 'light' || t === 'dark' || t === 'auto') themeMode = t; } catch { /* bez uložení */ }
 // hostitelská stránka změnila vzhled sama: její volba má přednost před naší (vlastní změny se zahazují)
@@ -1705,6 +1706,8 @@ for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
       setTimeout(() => { land.hidden = true; }, 360);
     };
     $('landPlay').onclick = go;
+    // hráč klikl na Hrát dřív, než se hra stačila načíst (úvodní stránka webu je vidět hned)
+    if ((window as { __earlyPlay?: boolean }).__earlyPlay) go();
     // přihlášení rovnou z úvodní stránky (jen na webu s účty, a když hráč ještě přihlášený není)
     const lg = $<HTMLButtonElement>('landLogin');
     lg.hidden = !online || !!online.user();
@@ -1718,6 +1721,8 @@ for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
     }, true);
     $('landPlay').focus();
   }
+  // úvodní stránka zobrazená předem (ještě před načtením hry) přechází pod správu hry
+  document.documentElement.classList.remove('preland');
 }
 
 // ---- přenos sbírky kódem: stránka bez serveru (např. hra na claude.ai) → účet na webu. Kód nese jen záznamy stromů
