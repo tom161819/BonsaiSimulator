@@ -4,22 +4,29 @@
 // takže texty v datech (druhy, misky, glazury) se přeloží jednou při startu.
 import en from './i18n/en.json';
 import de from './i18n/de.json';
+import es from './i18n/es.json';
+import fr from './i18n/fr.json';
+import pl from './i18n/pl.json';
 
-export type Lang = 'cs' | 'en' | 'de';
+export type Lang = 'cs' | 'en' | 'de' | 'es' | 'fr' | 'pl';
 export const LANGS: { id: Lang; name: string; locale: string }[] = [
   { id: 'cs', name: 'Čeština', locale: 'cs-CZ' },
   { id: 'en', name: 'English', locale: 'en-GB' },
   { id: 'de', name: 'Deutsch', locale: 'de-DE' },
+  { id: 'es', name: 'Español', locale: 'es-ES' },
+  { id: 'fr', name: 'Français', locale: 'fr-FR' },
+  { id: 'pl', name: 'Polski', locale: 'pl-PL' },
 ];
-const DICTS: Record<Lang, Record<string, string>> = { cs: {}, en: en as Record<string, string>, de: de as Record<string, string> };
+type Dict = Record<string, string>;
+const DICTS: Record<Lang, Dict> = { cs: {}, en: en as Dict, de: de as Dict, es: es as Dict, fr: fr as Dict, pl: pl as Dict };
 const KEY = 'bonsai-lang';
 
 function detect(): Lang {
-  const ok = (x: unknown): x is Lang => x === 'cs' || x === 'en' || x === 'de';
+  const ok = (x: unknown): x is Lang => typeof x === 'string' && x in DICTS;
   if (typeof window === 'undefined' || typeof document === 'undefined') return 'cs'; // Node (testy, skripty)
   // jazyková adresa (bonsaier.com/en/, /de/) má přednost: odkaz z vyhledávače otevře hru v jazyce stránky
   try {
-    const m = LANG_PATHS ? /^\/(en|de)\//.exec(location.pathname) : null;
+    const m = LANG_PATHS ? /^\/(en|de|es|fr|pl)\//.exec(location.pathname) : null;
     if (m && !new URLSearchParams(location.search).get('lang')) { try { localStorage.setItem(KEY, m[1]); } catch { /* bez uložení */ } return m[1] as Lang; }
   } catch { /* bez adresy (Node) */ }
   try {
@@ -31,8 +38,7 @@ function detect(): Lang {
     for (const l of navigator.languages ?? [navigator.language]) {
       const b = l.slice(0, 2).toLowerCase();
       if (b === 'cs' || b === 'sk') return 'cs';
-      if (b === 'de') return 'de';
-      if (b === 'en') return 'en';
+      if (ok(b)) return b;
     }
     return 'en';
   } catch { return 'cs'; }

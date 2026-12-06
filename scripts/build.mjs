@@ -23,10 +23,14 @@ writeFileSync('dist/artifact.html', page);
 // web: čeština v kořeni, angličtina a němčina na vlastních adresách (/en/, /de/) – vyhledávač tak vidí každý jazyk zvlášť
 const SITE = 'https://bonsaier.com';
 const META = {
-  cs: { title: 'Bonsai Simulator – vypěstujte si bonsaj od semínka', desc: 'Bonsai Simulator – vypěstujte si bonsaj od semínka: stříhání, drátování, přesazování a roky růstu ve 3D přímo v prohlížeči. Zdarma, česky, anglicky a německy.' },
+  cs: { title: 'Bonsai Simulator – vypěstujte si bonsaj od semínka', desc: 'Bonsai Simulator – vypěstujte si bonsaj od semínka: stříhání, drátování, přesazování a roky růstu ve 3D přímo v prohlížeči. Zdarma, v šesti jazycích.' },
   en: { title: 'Bonsai Simulator – grow a bonsai from seed', desc: 'Bonsai Simulator – a free browser game: grow a bonsai tree from seed. Prune, wire, repot and watch decades of realistic growth in 3D. No install needed.' },
   de: { title: 'Bonsai Simulator – einen Bonsai aus Samen ziehen', desc: 'Bonsai Simulator – kostenloses Browserspiel: Ziehen Sie einen Bonsai aus einem Samen. Schneiden, drahten, umtopfen und Jahrzehnte realistischen Wachstums in 3D erleben.' },
+  es: { title: 'Bonsai Simulator – cultive un bonsái desde la semilla', desc: 'Bonsai Simulator – juego gratuito en el navegador: cultive un bonsái desde la semilla. Pode, alambre, trasplante y vea décadas de crecimiento realista en 3D. Sin instalación.' },
+  fr: { title: 'Bonsai Simulator – cultivez un bonsaï à partir d’une graine', desc: 'Bonsai Simulator – jeu gratuit dans le navigateur : cultivez un bonsaï à partir d’une graine. Taille, ligature, rempotage et des décennies de croissance réaliste en 3D. Sans installation.' },
+  pl: { title: 'Bonsai Simulator – wyhoduj bonsai z nasiona', desc: 'Bonsai Simulator – darmowa gra w przeglądarce: wyhoduj drzewko bonsai z nasiona. Cięcie, drutowanie, przesadzanie i dziesiątki lat realistycznego wzrostu w 3D. Bez instalacji.' },
 };
+const SITE_LANGS = ['cs', 'en', 'de', 'es', 'fr', 'pl'];
 const urlOf = (l) => `${SITE}/${l === 'cs' ? '' : l + '/'}`;
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 /** statický text stránky rovnou v daném jazyce (hra ho jinak překládá až po spuštění) */
@@ -42,7 +46,7 @@ function translated(html, lang) {
 const PRE = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search),t=null,l=null;
 try{t=localStorage.getItem('bonsai-theme');l=localStorage.getItem('bonsai-lang')}catch(e){}
 if(/^\\/(index\\.html)?$/.test(location.pathname)&&!q.get('lang')&&!/bot|crawl|spider|slurp|lighthouse|inspection/i.test(navigator.userAgent)){
-if(l!=='cs'&&l!=='en'&&l!=='de'){l=null;var a=navigator.languages||[navigator.language];for(var i=0;i<a.length&&!l;i++){var b=a[i].slice(0,2).toLowerCase();l=b==='cs'||b==='sk'?'cs':b==='de'?'de':b==='en'?'en':null}l=l||'en'}
+var L=' cs en de es fr pl ';if(!l||L.indexOf(' '+l+' ')<0){l=null;var a=navigator.languages||[navigator.language];for(var i=0;i<a.length&&!l;i++){var b=a[i].slice(0,2).toLowerCase();l=b==='sk'?'cs':L.indexOf(' '+b+' ')>=0?b:null}l=l||'en'}
 if(l!=='cs'){location.replace('/'+l+'/'+location.search+location.hash);return}}
 if(t!=='light'&&t!=='auto'){d.dataset.theme='dark';window.__preTheme=true}else if(t==='light'){d.dataset.theme='light';window.__preTheme=true}
 var s=false;try{s=q.has('landing')||(window.self===window.top&&/(^|\\.)bonsaier\\.com$/.test(location.hostname)&&sessionStorage.getItem('bonsai-played')!=='1')}catch(e){}
@@ -51,7 +55,7 @@ if(s){d.classList.add('preland');document.addEventListener('click',function(e){i
 const hero = 'icon-512.png'; // logo na úvodní stránce
 function sitePage(lang) {
   const m = META[lang];
-  const alt = ['cs', 'en', 'de'].map((l) => `<link rel="alternate" hreflang="${l}" href="${urlOf(l)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${urlOf('en')}">`;
+  const alt = SITE_LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${urlOf(l)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${urlOf('en')}">`;
   const head = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${lang === 'cs' ? '' : '<base href="/">\n'}<meta name="bonsai-lang-paths" content="1">
@@ -81,9 +85,9 @@ ${alt}
   return `<!doctype html>\n<html lang="${lang}">\n<head>\n${head}\n</head>\n<body>\n${html}</body>\n</html>\n`;
 }
 writeFileSync('dist/index.html', sitePage('cs'));
-for (const l of ['en', 'de']) { mkdirSync(`dist/${l}`, { recursive: true }); writeFileSync(`dist/${l}/index.html`, sitePage(l)); }
+for (const l of SITE_LANGS.slice(1)) { mkdirSync(`dist/${l}`, { recursive: true }); writeFileSync(`dist/${l}/index.html`, sitePage(l)); }
 writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${['cs', 'en', 'de'].map((l) => `<url><loc>${urlOf(l)}</loc>${['cs', 'en', 'de'].map((k) => `<xhtml:link rel="alternate" hreflang="${k}" href="${urlOf(k)}"/>`).join('')}</url>`).join('\n')}\n</urlset>\n`);
+writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${SITE_LANGS.map((l) => `<url><loc>${urlOf(l)}</loc>${SITE_LANGS.map((k) => `<xhtml:link rel="alternate" hreflang="${k}" href="${urlOf(k)}"/>`).join('')}</url>`).join('\n')}\n</urlset>\n`);
 if (serve) {
   const ctx = await context(opts);
   await ctx.watch();

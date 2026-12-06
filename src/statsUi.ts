@@ -110,7 +110,7 @@ export function setupStats(getBackend: () => Backend | null, speciesName: (id: s
   dlg.addEventListener('pointerdown', (e) => { if (e.target === dlg) close(); });
   window.addEventListener('keydown', (e) => { if (!dlg.hidden && e.key === 'Escape') { close(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
-  const LANG_NAME: Record<string, string> = { cs: _t("čeština"), en: _t("angličtina"), de: _t("němčina") };
+  const LANG_NAME: Record<string, string> = { cs: _t("čeština"), en: _t("angličtina"), de: _t("němčina"), es: _t("španělština"), fr: _t("francouzština"), pl: _t("polština") };
   const DEV_NAME: Record<string, string> = { desktop: _t("počítač"), mobile: _t("mobil"), tablet: _t("tablet") };
 
   function render(st: SiteStats | null, err = '') {
