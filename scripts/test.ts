@@ -1203,11 +1203,11 @@ test('v27: větev vydrátovaná na víc úseků se po zafixování a sundání d
   assert.ok(b.max < a.max * 0.5, `ve v27 méně než z poloviny (${b.max.toFixed(1)}° proti ${a.max.toFixed(1)}°)`);
 });
 
-test('překlady: seznam textů odpovídá kódu a angličtina i němčina mají všechno se stejnými {0}', () => {
+test('překlady: seznam textů odpovídá kódu a všechny jazyky mají všechno se stejnými {0}', () => {
   execFileSync('node', ['scripts/i18n-keys.mjs', '--check'], { stdio: 'pipe' });
   const keys = JSON.parse(readFileSync('src/i18n/keys.json', 'utf8')) as string[];
   const ph = (x: string) => (x.match(/\{\d+\}/g) ?? []).sort().join(',');
-  for (const lang of ['en', 'de']) {
+  for (const lang of ['en', 'de', 'es', 'fr', 'pl']) {
     const d = JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
     const missing = keys.filter((k) => !(k in d) || !d[k].trim());
     assert.equal(missing.length, 0, `${lang}: chybí ${missing.length} překladů, např. ${JSON.stringify(missing.slice(0, 3))}`);
