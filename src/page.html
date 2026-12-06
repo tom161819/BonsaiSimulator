@@ -633,6 +633,7 @@
     box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.65); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: landIn .5s cubic-bezier(.2, .8, .2, 1); }
   @keyframes landIn { from { opacity: 0; transform: translateY(14px) scale(.98); } }
   .lHero { --clothTop: 30px; --drape: 44px; width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .lHero img.lLogo { width: min(46vw, 210px); height: auto; aspect-ratio: 1; margin: 6px 0 4px; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45)); }
   .lHero img { width: 100%; height: min(34vh, 300px); object-fit: contain; object-position: bottom; display: block; position: relative; z-index: 3; margin-bottom: var(--sink, -6px); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.3)); }
   .lHero .stand { z-index: 2; margin-bottom: calc(var(--clothTop) * -0.62); }
   .lHero .bTable { width: min(100%, 420px); }
@@ -927,7 +928,7 @@
 <div id="landing" hidden>
   <div class="lWrap">
     <div class="lCard">
-      <div class="lHero"><img id="landImg" alt=""><div class="stand" aria-hidden="true"><div class="sTop"></div><div class="sFront"></div><div class="sFeet"><i></i><i></i></div></div><div class="bTable" aria-hidden="true"><div class="tTop"></div><div class="tDrape"></div></div></div>
+      <div class="lHero"><img id="landImg" class="lLogo" alt="Bonsai Simulator" src="icon-512.png" width="512" height="512"></div>
       <h1 class="lTitle">Bonsai Simulator</h1>
       <p class="lSub">Vypěstujte si bonsaj ze semínka: řez, zaštipování, drátování, přesazování – a pak strom pošlete na výstavu.</p>
       <div class="lActs">

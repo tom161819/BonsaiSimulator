@@ -1695,10 +1695,6 @@ for (const box of document.querySelectorAll<HTMLElement>('.langPick')) {
   if (show) {
     land.hidden = false;
     playing = false;
-    const img = $<HTMLImageElement>('landImg');
-    img.src = THUMBS.moyogi || Object.values(THUMBS)[0] || '';
-    img.alt = 'Bonsai';
-    fitStand(img.parentElement!);
     const go = () => {
       try { sessionStorage.setItem('bonsai-played', '1'); } catch { /* bez úložiště */ }
       land.classList.add('out');

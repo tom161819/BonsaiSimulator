@@ -48,11 +48,7 @@ if(t!=='light'&&t!=='auto'){d.dataset.theme='dark';window.__preTheme=true}else i
 var s=false;try{s=q.has('landing')||(window.self===window.top&&/(^|\\.)bonsaier\\.com$/.test(location.hostname)&&sessionStorage.getItem('bonsai-played')!=='1')}catch(e){}
 if(s){d.classList.add('preland');document.addEventListener('click',function(e){if(d.classList.contains('preland')&&e.target.closest&&e.target.closest('#landPlay'))window.__earlyPlay=true})}
 }catch(e){}})();`;
-// obrázek stromu na úvodní stránce jako samostatný soubor (ve hře je uvnitř app.js)
-const heroUrl = JSON.parse(readFileSync('src/sampleThumbs.json', 'utf8')).moyogi;
-const heroM = /^data:image\/(\w+);base64,(.*)$/s.exec(heroUrl);
-const hero = `hero.${heroM[1]}`;
-writeFileSync(`dist/${hero}`, Buffer.from(heroM[2], 'base64'));
+const hero = 'icon-512.png'; // logo na úvodní stránce
 function sitePage(lang) {
   const m = META[lang];
   const alt = ['cs', 'en', 'de'].map((l) => `<link rel="alternate" hreflang="${l}" href="${urlOf(l)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${urlOf('en')}">`;
@@ -80,8 +76,8 @@ ${alt}
 <link rel="preload" href="/app.js" as="script">
 <link rel="preload" href="/${hero}" as="image">
 <script>${PRE}</script>
-<style>body{margin:0}[hidden]{display:none!important}.preland #landing{display:grid!important;background:#0c1611!important;backdrop-filter:none!important}.preland #landing .lFlags{min-height:78px}.preland .lHero .stand{visibility:hidden}</style>`;
-  const html = translated(page, lang).replace('<img id="landImg" alt="">', `<img id="landImg" alt="Bonsai" src="/${hero}">`).replace('<title>Bonsai Simulator</title>', `<title>${esc(m.title)}</title>`);
+<style>body{margin:0}[hidden]{display:none!important}.preland #landing{display:grid!important;background:#0c1611!important;backdrop-filter:none!important}.preland #landing .lFlags{min-height:78px}</style>`;
+  const html = translated(page, lang).replace('<title>Bonsai Simulator</title>', `<title>${esc(m.title)}</title>`);
   return `<!doctype html>\n<html lang="${lang}">\n<head>\n${head}\n</head>\n<body>\n${html}</body>\n</html>\n`;
 }
 writeFileSync('dist/index.html', sitePage('cs'));
