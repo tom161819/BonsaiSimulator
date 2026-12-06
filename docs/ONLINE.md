@@ -104,6 +104,9 @@ ani úložiště prohlížeče. „Návštěvník“ je denní otisk (hash z IP 
 druhý den vyjde jiný, takže nikoho nejde sledovat mezi dny. Nepočítají se roboti, vývoj na `localhost`, prohlížeče se zapnutým
 „Do Not Track“ / „Global Privacy Control“ ani verze hry na claude.ai (ta se serverem nemluví).
 
+**Správce se nepočítá:** jakmile se na zařízení přihlásí správce, hra si to v prohlížeči zapamatuje (`bonsai-notrack`)
+a z toho prohlížeče už návštěvy nezapisuje – ani po odhlášení. Platí pro každý prohlížeč zvlášť.
+
 **Přístup:** do tabulek nevidí nikdo přímo; zapisuje jen funkce `game_track`, čte jen funkce `game_stats`, která vrátí data
 pouze účtu zapsanému v `game_admins`. Dalšího správce přidáte stejným řádkem s jinou přezdívkou; odebrání:
 `delete from public.game_admins where user_id = (select id from public.profiles where lower(username) = lower('PŘEZDÍVKA'));`

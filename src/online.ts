@@ -70,12 +70,15 @@ export interface SiteStats {
   game: { accounts: number; accountsPeriod: number; trees: number; treesPeriod: number; owners: number; exhibited: number; ratings: number };
 }
 
+const NOTRACK_KEY = 'bonsai-notrack';
 /** Co se smí počítat: jen skutečná návštěva webu – ne vývoj na localhostu, ne automat, ne prohlížeč s „Do Not Track“. */
 function trackable(): boolean {
   try {
     if (/^(localhost|127\.|\[::1\]|$)/.test(location.hostname) || location.protocol === 'file:') return false;
     const n = navigator as Navigator & { globalPrivacyControl?: boolean };
     if (n.webdriver || n.doNotTrack === '1' || n.globalPrivacyControl) return false;
+    // zařízení správce (jednou se na něm přihlásil): jeho vlastní návštěvy se do přehledu nepočítají
+    if (localStorage.getItem(NOTRACK_KEY) === '1') return false;
     return true;
   } catch { return false; }
 }
@@ -231,7 +234,12 @@ function supabaseBackend(url: string, key: string): Backend {
     },
     async isAdmin() {
       if (!me) return false;
-      try { const { data, error } = await sb.rpc('game_is_admin'); return !error && data === true; } catch { return false; }
+      try {
+        const { data, error } = await sb.rpc('game_is_admin');
+        const ok = !error && data === true;
+        if (ok) { try { localStorage.setItem(NOTRACK_KEY, '1'); } catch { /* bez úložiště */ } }
+        return ok;
+      } catch { return false; }
     },
     async siteStats(days) {
       const { data, error } = await sb.rpc('game_stats', { p_days: days });
