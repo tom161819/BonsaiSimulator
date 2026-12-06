@@ -37,6 +37,22 @@ function translated(html, lang) {
   const body = html.slice(a, b).replace(/>([^<>]+)</g, (m, t) => { const k = t.trim().replace(/\s+/g, ' '); return k && dict[k] ? `>${t.replace(t.trim(), esc(dict[k]))}<` : m; });
   return html.slice(0, a) + body + html.slice(b);
 }
+// Úvodní stránka je vidět hned, ne až po načtení hry (2 MB): krátký skript v hlavičce rozhodne stejně jako hra,
+// předvolí vzhled, přesměruje na jazykovou adresu a zapamatuje si předčasné kliknutí na Hrát.
+const PRE = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search),t=null,l=null;
+try{t=localStorage.getItem('bonsai-theme');l=localStorage.getItem('bonsai-lang')}catch(e){}
+if(/^\\/(index\\.html)?$/.test(location.pathname)&&!q.get('lang')&&!/bot|crawl|spider|slurp|lighthouse|inspection/i.test(navigator.userAgent)){
+if(l!=='cs'&&l!=='en'&&l!=='de'){l=null;var a=navigator.languages||[navigator.language];for(var i=0;i<a.length&&!l;i++){var b=a[i].slice(0,2).toLowerCase();l=b==='cs'||b==='sk'?'cs':b==='de'?'de':b==='en'?'en':null}l=l||'en'}
+if(l!=='cs'){location.replace('/'+l+'/'+location.search+location.hash);return}}
+if(t!=='light'&&t!=='auto'){d.dataset.theme='dark';window.__preTheme=true}else if(t==='light'){d.dataset.theme='light';window.__preTheme=true}
+var s=false;try{s=q.has('landing')||(window.self===window.top&&/(^|\\.)bonsaier\\.com$/.test(location.hostname)&&sessionStorage.getItem('bonsai-played')!=='1')}catch(e){}
+if(s){d.classList.add('preland');document.addEventListener('click',function(e){if(d.classList.contains('preland')&&e.target.closest&&e.target.closest('#landPlay'))window.__earlyPlay=true})}
+}catch(e){}})();`;
+// obrázek stromu na úvodní stránce jako samostatný soubor (ve hře je uvnitř app.js)
+const heroUrl = JSON.parse(readFileSync('src/sampleThumbs.json', 'utf8')).moyogi;
+const heroM = /^data:image\/(\w+);base64,(.*)$/s.exec(heroUrl);
+const hero = `hero.${heroM[1]}`;
+writeFileSync(`dist/${hero}`, Buffer.from(heroM[2], 'base64'));
 function sitePage(lang) {
   const m = META[lang];
   const alt = ['cs', 'en', 'de'].map((l) => `<link rel="alternate" hreflang="${l}" href="${urlOf(l)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${urlOf('en')}">`;
@@ -61,8 +77,11 @@ ${alt}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2f4933">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Bonsai Simulator', url: urlOf(lang), description: m.desc, inLanguage: lang, genre: 'Simulation', gamePlatform: 'Web browser', applicationCategory: 'Game', operatingSystem: 'Any', image: `${SITE}/share.jpg`, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' } })}</script>
-<style>body{margin:0}[hidden]{display:none!important}</style>`;
-  const html = translated(page, lang).replace('<title>Bonsai Simulator</title>', `<title>${esc(m.title)}</title>`);
+<link rel="preload" href="/app.js" as="script">
+<link rel="preload" href="/${hero}" as="image">
+<script>${PRE}</script>
+<style>body{margin:0}[hidden]{display:none!important}.preland #landing{display:grid!important;background:#0c1611!important;backdrop-filter:none!important}.preland #landing .lFlags{min-height:78px}.preland .lHero .stand{visibility:hidden}</style>`;
+  const html = translated(page, lang).replace('<img id="landImg" alt="">', `<img id="landImg" alt="Bonsai" src="/${hero}">`).replace('<title>Bonsai Simulator</title>', `<title>${esc(m.title)}</title>`);
   return `<!doctype html>\n<html lang="${lang}">\n<head>\n${head}\n</head>\n<body>\n${html}</body>\n</html>\n`;
 }
 writeFileSync('dist/index.html', sitePage('cs'));
